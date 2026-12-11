@@ -1,19 +1,19 @@
-![smolcourse image](./banner.png)
+![smol-course 课程封面](./banner.png)
 
 # a smol course
 
-This is a practical course on aligning language models for your specific use case. It's a handy way to get started with aligning language models, because everything runs on most local machines. There are minimal GPU requirements and no paid services. The course is built around the [SmolLM3](https://huggingface.co/blog/smollm3) and [SmolVLM2](https://huggingface.co/blog/smolvlm2) models, but the skills you'll learn can be applied to larger models or other small LLMs/VLMs as well.
+这门实践课教你通过 Alignment（对齐）让 Language Model（语言模型）适应具体的应用场景。大多数本地计算机都能运行课程示例，GPU 要求较低，也无须付费服务，适合入门。课程围绕 [SmolLM3](https://huggingface.co/blog/smollm3) 和 [SmolVLM2](https://huggingface.co/blog/smolvlm2) 展开，你学到的方法也适用于更大的模型，以及其他小型 LLM（大语言模型）和 VLM（视觉语言模型）。
 
 <div style="background: linear-gradient(to right, #e0f7fa, #e1bee7, orange); padding: 20px; border-radius: 5px; margin-bottom: 20px; color: purple;">
-    <h2>smol course v2 is live!</h2>
-    <p>This course is open and peer reviewed. To get involved with the course <strong>open a pull request</strong> and submit your work for review. Here are the steps:</p>
+    <h2>smol course v2 已上线！</h2>
+    <p>这门课程开放协作，并采用同行评审。想参与课程建设，可以<strong>提交 Pull Request（拉取请求）</strong>，请大家审阅你的工作。参与步骤如下：</p>
     <ol>
-        <li>Follow the <a href="https://huggingface.co/smol-course">Hugging Face Hub org</a></li>
-        <li>Read the material, make changes, do the exercises, add your own examples.</li>
-        <li>Submit a model to the leaderboard</li>
-        <li>Climb the leaderboard</li>
+        <li>关注 <a href="https://huggingface.co/smol-course">Hugging Face Hub 上的课程组织</a></li>
+        <li>阅读和修改教材，完成练习，添加自己的示例。</li>
+        <li>向 Leaderboard（排行榜）提交模型</li>
+        <li>挑战更高的排名</li>
     </ol>
-    <p>This should help you learn and to build a community-driven course that is always improving.</p>
+    <p>你可以借此巩固所学，也能和其他人一起持续改进这门课程。</p>
 </div>
 
 
@@ -24,45 +24,44 @@ This is a practical course on aligning language models for your specific use cas
 
 
 
-## Future of this course
+## 后续安排
 
-This course will soon be re-released on Hugging Face Learn! Stay tuned for updates.
+课程即将在 Hugging Face Learn 重新发布，敬请关注。
 
-## Course Outline
+## 课程大纲
 
-This course provides a practical, hands-on approach to working with small language models, from initial training through to production deployment.
+课程通过动手实践介绍如何使用小型 Language Model，涵盖从初次训练到生产部署的全过程。
 
-| # | Topic | Description | Released |
+| # | 主题 | 内容 | 发布时间 |
 | - | ----- | ----------- | -------- |
-| 1 | Instruction Tuning | Supervised fine-tuning, chat templates, instruction following | ✅ |
-| 2 | Evaluation | Benchmarks and custom domain evaluation | ✅ |
-| 3 | Preference Alignment | Aligning models to human preferences with algorithms like DPO. | ✅ |
-| 4 | Vision Language Models | Adapt and use multimodal models | ✅ |
-| 5 | Reinforcement Learning | Optimizing models with based on reinforcement policies. | October 2025 |
-| 6 | Synthetic Data | Generate synthetic datasets for custom domains | November 2025 |
-| 7 | Award Ceremony | Showcase projects and celebrate | December 2025 |
+| 1 | Instruction Tuning | Supervised Fine-Tuning、Chat Templates 和 Instruction Following | ✅ |
+| 2 | Evaluation | Benchmarks（基准评测）和面向特定领域的自定义 Evaluation（评估） | ✅ |
+| 3 | Preference Alignment | 使用 DPO（Direct Preference Optimization，直接偏好优化）等算法让模型与人类偏好对齐。 | ✅ |
+| 4 | Vision Language Models | 调整和使用 Multimodal Models（多模态模型） | ✅ |
+| 5 | Reinforcement Learning | 使用 Reinforcement Learning 中的 Policy（策略）优化模型。 | 2025 年 10 月 |
+| 6 | Synthetic Data | 为特定领域生成 Synthetic Datasets（合成数据集） | 2025 年 11 月 |
+| 7 | 颁奖典礼 | 展示项目，共同庆祝结业 | 2025 年 12 月 |
 
 
-## Why Small Language Models?
+## 为什么选择 Small Language Models？
 
-While large language models have shown impressive capabilities, they often require significant computational resources and can be overkill for focused applications. Small language models offer several advantages for domain-specific applications:
+Large Language Models（大语言模型）的能力出色，但通常需要大量计算资源，且对任务范围明确的应用来说，其能力可能超出实际需求。Small Language Models（小型语言模型）在特定领域的应用中有以下优势：
 
-- **Efficiency**: Require significantly less computational resources to train and deploy
-- **Customization**: Easier to fine-tune and adapt to specific domains
-- **Control**: Better understanding and control of model behavior
-- **Cost**: Lower operational costs for training and inference
-- **Privacy**: Can be run locally without sending data to external APIs
-- **Green Technology**: Advocates efficient usage of resources with reduced carbon footprint
-- **Easier Academic Research Development**: Provides an easy starter for academic research with cutting-edge LLMs with less logistical constraints
+- **效率**：训练和部署所需的计算资源显著减少
+- **定制**：更容易通过 Fine-Tuning 适应特定领域
+- **可控性**：更容易理解和控制模型行为
+- **成本**：训练和 Inference（推理）的运行成本更低
+- **隐私**：可以在本地运行，数据无须发送到外部 API
+- **环保**：提高资源利用率，减少碳足迹
+- **便于学术研究**：研究者可以在较少的资源和组织条件限制下，开始探索前沿 LLM 技术
 
-## Prerequisites
+## 预备知识
 
-Before starting, ensure you have the following:
-- Basic understanding of machine learning and natural language processing.
-- Familiarity with Python, PyTorch, and the `transformers` library.
-- Access to a pre-trained language model and a labeled dataset.
+开始前，你需要：
+- 了解 Machine Learning（机器学习）和 Natural Language Processing（自然语言处理）基础。
+- 熟悉 Python、PyTorch 和 `transformers` 库。
+- 能够使用一个预训练 Language Model 和一个带标注的 Dataset。
 
-## v1 of the course
+## 课程 v1
 
-The first version of the course used GithHub markdown and Jupyter notebooks. You can find it in the [v1](./v1) directory.
-
+第一版课程使用 GitHub Markdown 和 Jupyter notebooks，内容保存在 [v1](./v1) 目录中。
