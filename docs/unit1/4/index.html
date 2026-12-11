@@ -1,25 +1,25 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>实践练习：对 SmolLM3 进行 Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/4/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<title>实践练习：SmolLM3 Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/4/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/4">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
 <div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/" aria-current="page">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
-<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="hands-on-exercises-fine-tuning-smollm3">实践练习：对 SmolLM3 进行 Fine-Tuning</h1>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="hands-on-exercises-fine-tuning-smollm3">实践练习：SmolLM3 Fine-Tuning</h1>
 <aside class="notebooks"><a href="https://colab.research.google.com/github/huggingface/smol-course/blob/main/notebooks/1/4.ipynb">Google Colab · 英文原版</a> <a href="https://colab.research.google.com/github/xingshuozhu1998/smol-course_zh/blob/main/notebooks/zh/1/4.ipynb">Google Colab · 中文 notebook</a></aside>
 <p>欢迎来到实践部分！你将用 SmolLM3 应用前面学过的 Chat Templates 和 Supervised Fine-Tuning。这些练习涵盖从基础概念到高级技术的内容，帮助你积累 Instruction Tuning 的实际经验。</p>
 <h2 id="learning-objectives">学习目标</h2>
 <p>完成这些练习后，你将能够：</p>
 <ul>
 <li>熟练使用 SmolLM3 的 Chat Template 系统</li>
-<li>使用 Python API 和 CLI 工具在真实 dataset（数据集）上对 SmolLM3 进行 fine-tuning</li>
+<li>使用 Python API 和 CLI 工具在真实 dataset（数据集）上对 SmolLM3 进行 Fine-Tuning</li>
 <li>使用原模型训练时采用的 SmolTalk2 dataset</li>
-<li>比较 base model（基础模型）与 fine-tuned model（微调后的模型）的表现</li>
+<li>比较 Base Model（基础模型）与 Fine-Tuned Model（微调后的模型）的表现</li>
 <li>将模型部署到 Hugging Face Hub</li>
-<li>了解如何在生产环境中扩大 fine-tuning 的规模</li>
+<li>了解如何在生产环境中扩大 Fine-Tuning 的规模</li>
 </ul>
 <hr />
 <h2 id="exercise-1-exploring-smollm3-s-chat-templates">练习 1：探索 SmolLM3 的 Chat Templates</h2>
 <p><strong>目标</strong>：了解 SmolLM3 如何处理不同的对话格式和 reasoning（推理）模式。</p>
-<p>SmolLM3 是 hybrid reasoning model（混合推理模型），它既能遵循指令，也能生成用于分析复杂问题的 token。经过有效的 post-training（后训练）后，模型能推理复杂问题，并直接回答简单问题。</p>
+<p>SmolLM3 是 hybrid reasoning model（混合推理模型），它既能遵循指令，也能生成用于 reasoning 的 token，以分析复杂问题。经过有效的 Post-training（后训练）后，模型能对复杂问题进行 reasoning，并直接回答简单问题。</p>
 <h3 id="environment-setup">配置环境</h3>
 <blockquote>
 <p><strong>注意</strong></p>
@@ -65,7 +65,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
 </code></pre>
 </details>
 <h3 id="load-smollm3-models">加载 SmolLM3 模型</h3>
-<p>现在加载 base model 和 instruct model（指令模型），以便比较。</p>
+<p>现在加载 Base Model 和 Instruct Model（指令模型），以便比较。</p>
 <pre><code class="language-python"><span class="c1"># Load both base and instruct models for comparison</span>
 <span class="n">base_model_name</span> <span class="o">=</span> <span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span>
 <span class="n">instruct_model_name</span> <span class="o">=</span> <span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span>
@@ -357,7 +357,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
 </code></pre>
 </details>
 <h3 id="compare-base-vs-instruct-model-responses">比较 Base Model 和 Instruct Model 的回答</h3>
-<p>本节将把相同的 prompt（提示）分别交给 base model 和 instruct model，观察两者的格式差异，以及 Chat Template 如何影响生成内容的质量和风格。</p>
+<p>本节将把相同的 prompt（提示）分别交给 Base Model 和 Instruct Model，观察两者的格式差异，以及 Chat Template 如何影响生成内容的质量和风格。</p>
 <pre><code class="language-python"><span class="c1"># Test the same prompt on both models</span>
 <span class="n">test_prompt</span> <span class="o">=</span> <span class="s2">&quot;Explain quantum computing in simple terms.&quot;</span>
 
@@ -404,7 +404,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
     <span class="n">assistant_response</span> <span class="o">=</span> <span class="n">instruct_response</span><span class="p">[</span><span class="n">assistant_start</span><span class="p">:]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;&lt;|im_end|&gt;&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
     <span class="nb">print</span><span class="p">(</span><span class="n">assistant_response</span><span class="p">)</span>
 </code></pre>
-<p>从下面的输出可以看出两个模型的区别。base model 会续写字符串，instruct model 则使用 Chat Template。例如，base model 的输出开头是 <code>&quot; What are the differences between the classical bit and the quantum bit?&quot;</code>，instruct model 则直接回答问题：<code>&quot;Quantum computing is a type of computing that uses quantum bits&quot;</code>。</p>
+<p>从下面的输出可以看出两个模型的区别。Base Model 会续写字符串，Instruct Model 则使用 Chat Template。例如，Base Model 的输出开头是 <code>&quot; What are the differences between the classical bit and the quantum bit?&quot;</code>，Instruct Model 则直接回答问题：<code>&quot;Quantum computing is a type of computing that uses quantum bits&quot;</code>。</p>
 <details>
 <summary>输出</summary>
 <pre><code class="language-python"><span class="o">===</span> <span class="n">Model</span> <span class="n">comparison</span> <span class="o">===</span>
@@ -472,7 +472,7 @@ pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot
     
     <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;-&quot;</span><span class="o">*</span><span class="mi">50</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
 </code></pre>
-<p>下面的输出展示了 instruct model 如何在 <code>/no_think</code> 模式下应用 hybrid reasoning。启用该模式后，模型会把思考过程放在 <code>&lt;think&gt;</code> 标签内。模型用这些 token 探索可能的解法并回答问题。思考结束后，模型给出最终答案。可以用 Chat Template 提取答案，也可以像这里一样处理字符串。</p>
+<p>下面的输出展示了 Instruct Model 如何在 <code>/no_think</code> 模式下应用 hybrid reasoning。启用该模式后，模型会把 reasoning 过程放在 <code>&lt;think&gt;</code> 标签内。模型用这些 token 探索可能的解法并回答问题。思考结束后，模型给出最终答案。可以用 Chat Template 提取答案，也可以像这里一样处理字符串。</p>
 <details>
 <summary>输出</summary>
 <pre><code class="language-python">
@@ -654,7 +654,7 @@ Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the ce
 <p>运行上述代码，确认能看到：</p>
 <ol>
 <li>不同对话类型对应的 Chat Template 格式</li>
-<li>base model 和 instruct model 的回答有明显差异</li>
+<li>Base Model 和 Instruct Model 的回答有明显差异</li>
 <li>SmolLM3 实际运用 reasoning 能力</li>
 </ol>
 <hr />
@@ -793,8 +793,8 @@ Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the ce
 </code></pre>
 </details>
 <h3 id="process-different-dataset-types">处理不同类型的 Dataset</h3>
-<p>SmolTalk2 汇集了多个开源 dataset，便于统一使用。它覆盖多种 post-training 场景，如使用工具、长上下文等。所有数据都采用便于训练的对话格式。不同 dataset 发布时采用的格式可能不同，因此经常需要将它们转换成统一的对话 <code>messages</code> 结构。</p>
-<p>本练习会把多种 dataset 格式统一为对话 <code>messages</code> 结构。我们将为 QA（问答）和 instruction dataset（指令数据集）定义轻量的处理函数，并用 GSM8K 举例说明。</p>
+<p>SmolTalk2 汇集了多个开源 dataset，便于统一使用。它覆盖多种 Post-training 场景，如使用工具、长上下文等。所有数据都采用便于训练的对话格式。不同 dataset 发布时采用的格式可能不同，因此经常需要将它们转换成统一的对话 <code>messages</code> 结构。</p>
+<p>本练习会把多种 dataset 格式统一为对话 <code>messages</code> 结构。我们将为 QA（Question Answering，问答）和 instruction dataset（指令数据集）定义轻量的处理函数，并用 GSM8K 举例说明。</p>
 <pre><code class="language-python"><span class="c1"># Function to process different dataset formats</span>
 <span class="k">def</span><span class="w"> </span><span class="nf">process_qa_dataset</span><span class="p">(</span><span class="n">examples</span><span class="p">,</span> <span class="n">question_col</span><span class="p">,</span> <span class="n">answer_col</span><span class="p">):</span>
 <span class="w">    </span><span class="sd">&quot;&quot;&quot;Process Q&amp;A datasets into chat format&quot;&quot;&quot;</span>
@@ -919,7 +919,7 @@ Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the ce
 <p>你需要一张显存至少为 8 GB 的 GPU。</p>
 </blockquote>
 <h3 id="step-1-setup-and-model-loading">第 1 步：配置环境并加载模型</h3>
-<p>加载 base model 和 tokenizer，设置 padding（填充）方式，并将模型移到适当的设备，为 fine-tuning 做准备。</p>
+<p>加载 Base Model 和 tokenizer，设置 padding（填充）方式，并将模型移到适当的设备，为 Fine-Tuning 做准备。</p>
 <pre><code class="language-python"><span class="c1"># Import required libraries for fine-tuning</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">TrainingArguments</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span><span class="p">,</span> <span class="n">SFTConfig</span><span class="p">,</span> <span class="n">DataCollatorForCompletionOnlyLM</span>
@@ -1002,8 +1002,8 @@ Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the ce
 <span class="n">Formatted</span> <span class="n">example</span><span class="p">:</span> <span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">math</span> <span class="n">tutor</span><span class="o">.</span> <span class="n">Solve</span> <span class="n">problems</span> <span class="n">step</span> <span class="n">by</span> <span class="n">step</span><span class="o">.</span> <span class="n">Natalia</span> <span class="n">sold</span> <span class="n">clips</span> <span class="n">to</span> <span class="mi">48</span> <span class="n">of</span> <span class="n">her</span> <span class="n">friends</span> <span class="ow">in</span> <span class="n">April</span><span class="p">,</span> <span class="ow">and</span> <span class="n">then</span> <span class="n">she</span> <span class="n">sold</span> <span class="n">half</span> <span class="k">as</span> <span class="n">many</span> <span class="n">clips</span> <span class="ow">in</span> <span class="n">May</span><span class="o">.</span> <span class="n">How</span> <span class="n">many</span> <span class="n">clips</span> <span class="n">did</span> <span class="n">Natalia</span> <span class="n">sell</span> <span class="n">altogether</span> <span class="ow">in</span> <span class="n">April</span> <span class="ow">and</span> <span class="n">May</span><span class="err">?</span><span class="o">...</span>
 </code></pre>
 </details>
-<h3 id="training-configuration">配置训练</h3>
-<p>配置 SFT 的关键参数，包括 batch size（批大小）、sequence length（序列长度）、learning rate（学习率）、日志记录和保存频率。还可以按需开启跟踪和 Hub 集成。</p>
+<h3 id="training-configuration">训练配置</h3>
+<p>配置 SFT 的关键参数，包括 Batch Size（批大小）、sequence length（序列长度）、Learning Rate（学习率）、日志记录和保存频率。还可以按需开启跟踪和 Hub 集成。</p>
 <pre><code class="language-python"><span class="c1"># Configure training parameters</span>
 <span class="n">training_config</span> <span class="o">=</span> <span class="n">SFTConfig</span><span class="p">(</span>
     <span class="c1"># Model and data</span>
@@ -1049,7 +1049,7 @@ Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the ce
 <span class="n">Effective</span> <span class="n">batch</span> <span class="n">size</span><span class="p">:</span> <span class="mi">4</span>
 </code></pre>
 <h3 id="optional-train-with-lora-peft-memory-efficient">可选：使用 LoRA / PEFT 节省训练显存</h3>
-<p>如果 GPU 显存有限，或想加快迭代，可以通过 PEFT 使用 LoRA。这种方法冻结 base model，只训练少量 adapter（适配器）权重。部署时可以继续使用 adapter，也可以将其合并到模型。</p>
+<p>如果 GPU 显存有限，或想加快迭代，可以通过 PEFT 使用 LoRA。这种方法冻结 Base Model，只训练少量 adapter（适配器）权重。部署时可以继续使用 adapter，也可以将其合并到模型。</p>
 <pre><code class="language-python"><span class="c1"># LoRA configuration with PEFT</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span>
 
@@ -1111,8 +1111,8 @@ Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the ce
 </code></pre>
 <hr />
 <h2 id="exercise-4-production-workflow-with-trl-cli">练习 4：使用 TRL CLI 的生产流程</h2>
-<p>此前的练习深入介绍了如何使用 TRL 的 Python API 进行 fine-tuning，也查看了输入和生成的数据。这次练习将使用 TRL CLI 对模型进行 fine-tuning。这是生产环境中最常见的 fine-tuning 方式。</p>
-<p>我们可以定义一条 TRL CLI 命令对模型进行 fine-tuning，并用 <code>trl sft</code> 运行。CLI 命令和 Python API 共用相同的配置选项。</p>
+<p>此前的练习深入介绍了如何使用 TRL 的 Python API 进行 Fine-Tuning，也查看了输入和生成的数据。这次练习将使用 TRL CLI 对模型进行 Fine-Tuning。这是生产环境中最常见的 Fine-Tuning 方式。</p>
+<p>我们可以定义一条 TRL CLI 命令对模型进行 Fine-Tuning，并用 <code>trl sft</code> 运行。CLI 命令和 Python API 共用相同的配置选项。</p>
 <p>我们已经预处理了 SmolTalk2 的 <code>smoltalk_everyday_convs_reasoning_Qwen3_32B_think</code> subset，以便通过 TRL CLI 使用。</p>
 <pre><code class="language-bash"><span class="c1"># Fine-tune SmolLM3 using TRL CLI</span>
 trl<span class="w"> </span>sft<span class="w"> </span><span class="se">\</span>
@@ -1131,7 +1131,7 @@ trl<span class="w"> </span>sft<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--push_to_hub<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--hub_model_id<span class="w"> </span>your-username/smollm3-sft-cli
 </code></pre>
-<p>为了使用方便并能复现实验，还可以创建专门用于 fine-tuning 的配置文件。例如，可以创建名为 <code>sft_config.yaml</code> 的文件，写入以下内容：</p>
+<p>为了使用方便并能复现实验，还可以创建专门用于 Fine-Tuning 的配置文件。例如，可以创建名为 <code>sft_config.yaml</code> 的文件，写入以下内容：</p>
 <pre><code class="language-yaml"><span class="c1"># Model and dataset</span>
 <span class="nt">model_name_or_path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HuggingFaceTB/SmolLM3-3B-Base</span>
 <span class="nt">dataset_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HuggingFaceTB/smoltalk2_everyday_convs_think</span>
@@ -1190,7 +1190,7 @@ trl<span class="w"> </span>sft<span class="w"> </span>--config<span class="w"> <
 <ul>
 <li>确认 dataset 的格式正确</li>
 <li>检查各个样本，确保长度适中</li>
-<li>监测 training loss（训练损失），它应持续下降</li>
+<li>监测 Training Loss（训练损失），它应持续下降</li>
 </ul>
 <h2 id="conclusion">小结</h2>
 <p>恭喜你完成了整套实践练习，内容包括：</p>
@@ -1211,5 +1211,5 @@ trl<span class="w"> </span>sft<span class="w"> </span>--config<span class="w"> <
 <li><a href="https://discord.gg/UrrTSsSyjb">Discord 社区</a>：获取帮助并参与讨论</li>
 </ul>
 </article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/4.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/3a/"><small>上一节</small>LoRA 与 PEFT</a><a href="../../unit1/5/"><small>下一节</small>使用 Hugging Face Jobs 训练</a></nav></main>
-<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#learning-objectives">学习目标</a><a class="h2" href="#exercise-1-exploring-smollm3-s-chat-templates">练习 1：探索 SmolLM3 的 Chat Templates</a><a class="h3" href="#environment-setup">配置环境</a><a class="h3" href="#load-smollm3-models">加载 SmolLM3 模型</a><a class="h3" href="#explore-chat-template-formatting">探索 Chat Template 的格式</a><a class="h3" href="#compare-base-vs-instruct-model-responses">比较 Base Model 和 Instruct Model 的回答</a><a class="h3" href="#test-dual-mode-reasoning">测试两种 Reasoning 模式</a><a class="h2" href="#15-24">15× 24</a><a class="h2" href="#15-24-2">15× 24</a><a class="h2" href="#15-24-3">15× 24</a><a class="h2" href="#60-15-4-300-15-20">60  (15 × 4)300 (15 × 20)</a><a class="h2" href="#15-24-4">15× 24</a><a class="h2" href="#60-15-4-300-15-20-2">60  (15 × 4)300 (15 × 20)</a><a class="h3" href="#validation">验证</a><a class="h2" href="#exercise-2-dataset-processing-for-sft">练习 2：为 SFT 处理 Dataset</a><a class="h3" href="#explore-the-smoltalk2-dataset">探索 SmolTalk2 Dataset</a><a class="h3" href="#process-different-dataset-types">处理不同类型的 Dataset</a><a class="h3" href="#apply-chat-templates-to-datasets">将 Chat Templates 应用于 Dataset</a><a class="h2" href="#exercise-3-fine-tuning-smollm3-with-sfttrainer">练习 3：使用 SFTTrainer 对 SmolLM3 进行 Fine-Tuning</a><a class="h3" href="#step-1-setup-and-model-loading">第 1 步：配置环境并加载模型</a><a class="h3" href="#dataset-preparation">准备 Dataset</a><a class="h3" href="#training-configuration">配置训练</a><a class="h3" href="#optional-train-with-lora-peft-memory-efficient">可选：使用 LoRA / PEFT 节省训练显存</a><a class="h3" href="#step-4-initialize-sfttrainer-and-train">第 4 步：初始化 SFTTrainer 并训练</a><a class="h3" href="#test-the-fine-tuned-model">测试 Fine-Tuned Model</a><a class="h2" href="#exercise-4-production-workflow-with-trl-cli">练习 4：使用 TRL CLI 的生产流程</a><a class="h3" href="#troubleshooting">排查问题</a><a class="h2" href="#conclusion">小结</a><a class="h2" href="#resources-for-further-learning">延伸学习资料</a></aside></div>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#learning-objectives">学习目标</a><a class="h2" href="#exercise-1-exploring-smollm3-s-chat-templates">练习 1：探索 SmolLM3 的 Chat Templates</a><a class="h3" href="#environment-setup">配置环境</a><a class="h3" href="#load-smollm3-models">加载 SmolLM3 模型</a><a class="h3" href="#explore-chat-template-formatting">探索 Chat Template 的格式</a><a class="h3" href="#compare-base-vs-instruct-model-responses">比较 Base Model 和 Instruct Model 的回答</a><a class="h3" href="#test-dual-mode-reasoning">测试两种 Reasoning 模式</a><a class="h2" href="#15-24">15× 24</a><a class="h2" href="#15-24-2">15× 24</a><a class="h2" href="#15-24-3">15× 24</a><a class="h2" href="#60-15-4-300-15-20">60  (15 × 4)300 (15 × 20)</a><a class="h2" href="#15-24-4">15× 24</a><a class="h2" href="#60-15-4-300-15-20-2">60  (15 × 4)300 (15 × 20)</a><a class="h3" href="#validation">验证</a><a class="h2" href="#exercise-2-dataset-processing-for-sft">练习 2：为 SFT 处理 Dataset</a><a class="h3" href="#explore-the-smoltalk2-dataset">探索 SmolTalk2 Dataset</a><a class="h3" href="#process-different-dataset-types">处理不同类型的 Dataset</a><a class="h3" href="#apply-chat-templates-to-datasets">将 Chat Templates 应用于 Dataset</a><a class="h2" href="#exercise-3-fine-tuning-smollm3-with-sfttrainer">练习 3：使用 SFTTrainer 对 SmolLM3 进行 Fine-Tuning</a><a class="h3" href="#step-1-setup-and-model-loading">第 1 步：配置环境并加载模型</a><a class="h3" href="#dataset-preparation">准备 Dataset</a><a class="h3" href="#training-configuration">训练配置</a><a class="h3" href="#optional-train-with-lora-peft-memory-efficient">可选：使用 LoRA / PEFT 节省训练显存</a><a class="h3" href="#step-4-initialize-sfttrainer-and-train">第 4 步：初始化 SFTTrainer 并训练</a><a class="h3" href="#test-the-fine-tuned-model">测试 Fine-Tuned Model</a><a class="h2" href="#exercise-4-production-workflow-with-trl-cli">练习 4：使用 TRL CLI 的生产流程</a><a class="h3" href="#troubleshooting">排查问题</a><a class="h2" href="#conclusion">小结</a><a class="h2" href="#resources-for-further-learning">延伸学习资料</a></aside></div>
 </body></html>

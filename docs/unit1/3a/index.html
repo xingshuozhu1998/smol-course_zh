@@ -1,22 +1,22 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>LoRA 和 PEFT 实现高效 Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/3a/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<title>使用 LoRA 和 PEFT 实现高效 Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/3a/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/3a">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
 <div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/" aria-current="page">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
-<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="lora-and-peft-efficient-fine-tuning">LoRA 和 PEFT 实现高效 Fine-Tuning</h1>
-<p>Parameter-Efficient Fine-Tuning（PEFT，参数高效微调）只训练少量新增参数，并冻结 base model（基础模型）的参数，以此调整大型模型。最常用的 PEFT 方法是 LoRA（Low-Rank Adaptation，低秩适配）。它向 linear layer（线性层）注入可训练的低秩更新，通常能在保持性能的同时将可训练参数减少约 90%。</p>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="lora-and-peft-efficient-fine-tuning">使用 LoRA 和 PEFT 实现高效 Fine-Tuning</h1>
+<p>Parameter-Efficient Fine-Tuning（PEFT，参数高效微调）只训练少量新增参数，并冻结 Base Model（基础模型）的参数，以此调整大型模型。最常用的 PEFT 方法是 LoRA（Low-Rank Adaptation，低秩适配）。它向 linear layer（线性层）注入可训练的 low-rank update（低秩更新），通常能在保持性能的同时将可训练参数减少约 90%。</p>
 <h2 id="when-to-use-peft">何时使用 PEFT</h2>
 <ul>
 <li>算力或内存预算有限</li>
-<li>需要快速使同一个 base model 适应多种任务或领域</li>
+<li>需要快速使同一个 Base Model 适应多种任务或领域</li>
 <li>需要快速迭代并减小产物体积，adapter 权重通常只有几 MB</li>
 </ul>
 <h2 id="understanding-lora">理解 LoRA</h2>
-<p>LoRA 已成为应用最广的 PEFT 方法。它向 attention 权重加入小型的秩分解矩阵，通常可以将可训练参数减少约 90%。</p>
-<p>LoRA（Low-Rank Adaptation）是一种参数高效的 fine-tuning 技术。它冻结预训练模型权重，并将可训练的秩分解矩阵注入模型各层。LoRA 通过 low-rank decomposition（低秩分解）把权重更新分解成更小的矩阵，从而大幅减少需要训练的参数，同时保持模型性能。以 GPT-3 175B 为例，相比 full fine-tuning（全量微调），LoRA 将可训练参数降至原来的 1/10,000，GPU 内存需求降至原来的 1/3。更多细节见 <a href="https://huggingface.co/papers/2106.09685">LoRA 论文</a>。</p>
-<p>LoRA 向 transformer 层添加成对的秩分解矩阵，通常作用于 attention（注意力）权重。进行 inference（推理）时，可以把 adapter（适配器）权重合并到 base model，因此无需增加延迟。LoRA 尤其适合在资源可控的情况下，使大型语言模型适应特定任务或领域。</p>
+<p>LoRA 已成为应用最广的 PEFT 方法。它向 attention 权重加入小型的 rank decomposition matrix（秩分解矩阵），通常可以将可训练参数减少约 90%。</p>
+<p>LoRA（Low-Rank Adaptation）是一种参数高效的 Fine-Tuning 技术。它冻结 Pre-trained Model（预训练模型）的权重，并将可训练的 rank decomposition matrix 注入模型各层。LoRA 通过 low-rank decomposition（低秩分解）把权重更新分解成更小的矩阵，从而大幅减少需要训练的参数，同时保持模型性能。以 GPT-3 175B 为例，相比 full Fine-Tuning（全量微调），LoRA 将可训练参数降至原来的 1/10,000，GPU 内存需求降至原来的 1/3。更多细节见 <a href="https://huggingface.co/papers/2106.09685">LoRA 论文</a>。</p>
+<p>LoRA 向 transformer 层添加成对的 rank decomposition matrix，通常作用于 attention（注意力）权重。进行 Inference（推理）时，可以把 adapter（适配器）权重合并到 Base Model，因此无需增加延迟。LoRA 尤其适合在资源可控的情况下，使大型语言模型适应特定任务或领域。</p>
 <h2 id="loading-lora-adapters">加载 LoRA Adapter</h2>
-<p>可以用 load_adapter() 把 adapter 加载到预训练模型。在尝试不同的未合并 adapter 时，这样做很方便。用 set_adapter() 设置当前生效的 adapter 权重。用 unload() 卸载所有 LoRA 模块，就可以回到 base model。这样就能轻松切换不同任务对应的权重。</p>
+<p>可以用 load_adapter() 把 adapter 加载到 Pre-trained Model。在尝试不同的未合并 adapter 时，这样做很方便。用 set_adapter() 设置当前生效的 adapter 权重。用 unload() 卸载所有 LoRA 模块，就可以回到 Base Model。这样就能轻松切换不同任务对应的权重。</p>
 <pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">PeftModel</span>
 
@@ -26,17 +26,17 @@
 </code></pre>
 <p><img src="https://huggingface.co/datasets/smol-course/images/resolve/main/lora_adapter.png" alt="加载 LoRA adapter" /></p>
 <h2 id="merging-lora-adapters">合并 LoRA Adapter</h2>
-<p>使用 LoRA 训练后，可以把 adapter 权重合并回 base model，便于部署。合并后的权重集中在单个模型中，inference 时就无需单独加载 adapter。</p>
-<p>合并过程涉及内存管理和精度。由于需要同时加载 base model 和 adapter 权重，请确保 GPU 或 CPU 有足够的内存。设置 <code>device_map=&quot;auto&quot;</code> 可以帮助 <code>transformers</code> 自动管理内存。整个过程应保持相同的 precision（精度，例如 float16），与训练所用的精度一致，并用同一格式保存合并模型供部署。在部署前，始终把合并模型的输出和性能指标与加载 adapter 的版本进行比较，验证合并结果。</p>
-<p>若需在不同任务或领域间切换，adapter 也很方便。可以分别加载 base model 和 adapter 权重，快速切换不同任务专用的权重。</p>
+<p>使用 LoRA 训练后，可以把 adapter 权重合并回 Base Model，便于部署。合并后的权重集中在单个模型中，Inference 时就无需单独加载 adapter。</p>
+<p>合并过程涉及内存管理和精度。由于需要同时加载 Base Model 和 adapter 权重，请确保 GPU 或 CPU 有足够的内存。设置 <code>device_map=&quot;auto&quot;</code> 可以帮助 <code>transformers</code> 自动管理内存。整个过程应保持相同的 precision（精度，例如 float16），与训练所用的精度一致，并用同一格式保存合并模型供部署。在部署前，始终把合并模型的输出和性能指标与加载 adapter 的版本进行比较，验证合并结果。</p>
+<p>若需在不同任务或领域间切换，adapter 也很方便。可以分别加载 Base Model 和 adapter 权重，快速切换不同任务专用的权重。</p>
 <blockquote>
 <p><strong>提示</strong></p>
-<p>实现 PEFT 时，可以从较小的 LoRA rank（秩，4–8）开始，监测 training loss（训练损失）。使用 validation set（验证集）防止 overfitting（过拟合），条件允许时，与 full fine-tuning 的 baseline（基线）比较结果。各种方法的成效可能随任务而异，需要通过实验判断。</p>
+<p>实现 PEFT 时，可以从较小的 LoRA rank（秩，4–8）开始，监测 Training Loss（训练损失）。使用 validation set（验证集）防止 Overfitting（过拟合），条件允许时，与 full Fine-Tuning 的 baseline（基线）比较结果。各种方法的成效可能随任务而异，需要通过实验判断。</p>
 </blockquote>
 <h2 id="olora">OLoRA</h2>
-<p><a href="https://huggingface.co/papers/2406.01775">OLoRA</a> 使用 QR decomposition（QR 分解）初始化 LoRA adapter。OLoRA 在训练开始前就用 base model 权重的 QR 分解因子调整权重。这种方法显著改善稳定性，加快收敛，并最终提升性能。</p>
+<p><a href="https://huggingface.co/papers/2406.01775">OLoRA</a> 使用 QR decomposition（QR 分解）初始化 LoRA adapter。OLoRA 在训练开始前就用 Base Model 权重的 QR 分解因子调整权重。这种方法显著改善稳定性，加快收敛，并最终提升性能。</p>
 <h2 id="using-trl-with-peft">将 TRL 与 PEFT 结合使用</h2>
-<p>可以将 PEFT 与 TRL（Transformers Reinforcement Learning）结合，进行高效的 fine-tuning。这种组合尤其适合 RLHF（Reinforcement Learning from Human Feedback，基于人类反馈的强化学习），因为它能降低内存需求。</p>
+<p>可以将 PEFT 与 TRL（Transformers Reinforcement Learning）结合，进行高效的 Fine-Tuning。这种组合尤其适合 RLHF（Reinforcement Learning from Human Feedback，基于人类反馈的强化学习），因为它能降低内存需求。</p>
 <pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span>
 
@@ -55,8 +55,8 @@
     <span class="n">peft_config</span><span class="o">=</span><span class="n">lora_config</span>
 <span class="p">)</span>
 </code></pre>
-<h2 id="basic-merging-implementation">合并的基本实现</h2>
-<p>训练完 LoRA adapter 后，可以将 adapter 权重合并回 base model。做法如下：</p>
+<h2 id="basic-merging-implementation">Adapter 合并的基本实现</h2>
+<p>训练完 LoRA adapter 后，可以将 adapter 权重合并回 Base Model。做法如下：</p>
 <pre><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">PeftModel</span>
@@ -116,8 +116,8 @@
 </code></pre>
 <p>训练结束后有两种选择：</p>
 <ul>
-<li>进行 inference 时，将 adapter 与 base model 一起加载，或</li>
-<li>将 adapter 合并到 base model，简化部署。</li>
+<li>进行 Inference 时，将 adapter 与 Base Model 一起加载，或</li>
+<li>将 adapter 合并到 Base Model，简化部署。</li>
 </ul>
 <h1 id="resources">参考资料</h1>
 <ul>
@@ -126,5 +126,5 @@
 <li><a href="https://huggingface.co/blog/peft">Hugging Face 的 PEFT 博文</a></li>
 </ul>
 </article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/3a.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/3/"><small>上一节</small>Supervised Fine-Tuning</a><a href="../../unit1/4/"><small>下一节</small>动手练习</a></nav></main>
-<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#when-to-use-peft">何时使用 PEFT</a><a class="h2" href="#understanding-lora">理解 LoRA</a><a class="h2" href="#loading-lora-adapters">加载 LoRA Adapter</a><a class="h2" href="#merging-lora-adapters">合并 LoRA Adapter</a><a class="h2" href="#olora">OLoRA</a><a class="h2" href="#using-trl-with-peft">将 TRL 与 PEFT 结合使用</a><a class="h2" href="#basic-merging-implementation">合并的基本实现</a><a class="h2" href="#quick-start-with-trl-lora">快速上手 TRL + LoRA</a></aside></div>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#when-to-use-peft">何时使用 PEFT</a><a class="h2" href="#understanding-lora">理解 LoRA</a><a class="h2" href="#loading-lora-adapters">加载 LoRA Adapter</a><a class="h2" href="#merging-lora-adapters">合并 LoRA Adapter</a><a class="h2" href="#olora">OLoRA</a><a class="h2" href="#using-trl-with-peft">将 TRL 与 PEFT 结合使用</a><a class="h2" href="#basic-merging-implementation">Adapter 合并的基本实现</a><a class="h2" href="#quick-start-with-trl-lora">快速上手 TRL + LoRA</a></aside></div>
 </body></html>

@@ -25,27 +25,27 @@
 <span class="w">    </span>--push_to_hub<span class="w"> </span><span class="c1"># this will push the model to the Hugging Face Hub</span>
 </code></pre>
 <p>训练完成的模型会发布到 <code>your-username/your-model-name</code>。详见 <code>transformers</code> 的 <a href="https://huggingface.co/docs/transformers/trainer#checkpoints">checkpoints 文档</a>。</p>
-<h2 id="4-evaluate-the-model-using-hf-jobs">4. 使用 <code>hf jobs</code> 评估模型</h2>
-<p>接下来需要评估模型。我们将使用 <code>hf jobs</code> 配合 <code>openbench</code> 来完成评估，并把结果推送到 Hub 上的 dataset。</p>
+<h2 id="4-evaluate-the-model-using-hf-jobs">4. 使用 <code>hf jobs</code> 进行 Model Evaluation（模型评估）</h2>
+<p>接下来需要进行 Model Evaluation。我们将使用 <code>hf jobs</code> 配合 <code>openbench</code> 运行 Evaluation，并把结果推送到 Hub 上的 dataset。</p>
 <pre><code class="language-sh">hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\ </span><span class="c1"># run a hf jobs job with uv</span>
 --flavor<span class="w"> </span>a10g-large<span class="w"> </span><span class="se">\ </span><span class="c1"># select the machine size</span>
 --with<span class="w"> </span><span class="s2">&quot;lighteval[vllm]&quot;</span><span class="w"> </span><span class="se">\ </span><span class="c1"># install lighteval with vllm dependencies</span>
 s<span class="w"> </span>HF_TOKEN<span class="w"> </span><span class="se">\ </span><span class="c1"># share the huggingface write token</span>
 lighteval<span class="w"> </span>vllm<span class="w"> </span><span class="s2">&quot;model_name=&lt;your-username&gt;/&lt;your-model-name&gt;&quot;</span><span class="w"> </span><span class="s2">&quot;lighteval|gsm8k|0|0&quot;</span><span class="w"> </span>--push-to-hub<span class="w"> </span>--results-org<span class="w"> </span>&lt;your-username&gt;
 </code></pre>
-<p>这条命令会使用 <code>lighteval</code> 和 <code>vllm</code> 评估模型，并将结果保存到你在 Hugging Face Hub 上指定的 dataset repository。</p>
+<p>这条命令会使用 <code>lighteval</code> 和 <code>vllm</code> 进行 Model Evaluation，并将指标结果保存到你在 Hugging Face Hub 上指定的 dataset repository。</p>
 <blockquote>
 <p><strong>提示</strong></p>
-<p>本课程会在第 2 章详细介绍评估。现在先专注于训练和提交模型。</p>
+<p>本课程会在第 2 章详细介绍 Evaluation。现在先专注于训练和提交模型。</p>
 </blockquote>
 <h2 id="5-open-a-pull-request-on-the-leaderboard-space">5. 向 leaderboard Space 提交 pull request</h2>
 <p>现在可以把模型提交到 leaderboard 了！你需要完成两件事：</p>
 <ol>
-<li>把模型的评估结果添加到 <code>submissions.json</code></li>
-<li>在 PR（pull request）正文中附上使用 <code>hf jobs</code> 的评估命令。</li>
+<li>把模型的 Evaluation 结果添加到 <code>submissions.json</code></li>
+<li>在 PR（pull request）正文中附上使用 <code>hf jobs</code> 的 Evaluation 命令。</li>
 </ol>
-<h3 id="add-your-model-s-results-to-submissions-json">把模型的评估结果添加到 <code>submissions.json</code></h3>
-<p>在 <a href="https://huggingface.co/spaces/smol-course/leaderboard/edit/main/submissions.json">leaderboard Space</a> 创建一个 pull request 来提交模型。提供模型信息及上一步创建的 dataset 地址即可。我们会读取评估结果并在 leaderboard 上展示。</p>
+<h3 id="add-your-model-s-results-to-submissions-json">把模型的 Evaluation 结果添加到 <code>submissions.json</code></h3>
+<p>在 <a href="https://huggingface.co/spaces/smol-course/leaderboard/edit/main/submissions.json">leaderboard Space</a> 创建一个 pull request 来提交模型。提供模型信息及上一步创建的 dataset 地址即可。我们会读取 Evaluation 结果并在 leaderboard 上展示。</p>
 <pre><code class="language-json"><span class="p">{</span>
 <span class="w">    </span><span class="nt">&quot;submissions&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
 
@@ -61,16 +61,16 @@ lighteval<span class="w"> </span>vllm<span class="w"> </span><span class="s2">&q
 <span class="w">    </span><span class="p">]</span>
 <span class="p">}</span>
 </code></pre>
-<h3 id="share-you-evaluation-command-in-the-pr-text">在 PR 正文中附上评估命令</h3>
-<p>请在 PR 正文中附上评估命令。示例如下：</p>
+<h3 id="share-you-evaluation-command-in-the-pr-text">在 PR 正文中附上 Evaluation 命令</h3>
+<p>请在 PR 正文中附上 Evaluation 命令。示例如下：</p>
 <pre><code>hf jobs uv run ...
 </code></pre>
-<p>这样我们就能在把模型加入 leaderboard 之前复现评估。</p>
+<p>这样我们就能在把模型加入 leaderboard 之前复现 Evaluation。</p>
 <h3 id="wait-for-the-pr-to-be-merged">等待 PR 合并</h3>
 <p>PR 合并后，你的模型就会出现在 leaderboard 上！可在<a href="https://huggingface.co/spaces/smol-course/leaderboard">这里</a>查看。</p>
 <h2 id="test-your-knowledge">检验所学</h2>
 <p>恭喜你完成本单元！
 现在参加<a href="https://huggingface.co/spaces/smol-course/unit_1_quiz">测验</a>，检验你的学习成果。</p>
 </article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/6.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/5/"><small>上一节</small>使用 Hugging Face Jobs 训练</a><a href="../../unit2/1/"><small>下一节</small>Preference Alignment 入门</a></nav></main>
-<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#1-read-the-written-guide-for-the-chapter-and-2-train-a-model-using-what-you-learned-in-the-chapter">1. 阅读本章的文字指南和 2. 运用本章所学训练一个模型</a><a class="h2" href="#3-push-the-model-to-the-hugging-face-hub">3. 将模型推送到 Hugging Face Hub</a><a class="h2" href="#4-evaluate-the-model-using-hf-jobs">4. 使用 hf jobs 评估模型</a><a class="h2" href="#5-open-a-pull-request-on-the-leaderboard-space">5. 向 leaderboard Space 提交 pull request</a><a class="h3" href="#add-your-model-s-results-to-submissions-json">把模型的评估结果添加到 submissions.json</a><a class="h3" href="#share-you-evaluation-command-in-the-pr-text">在 PR 正文中附上评估命令</a><a class="h3" href="#wait-for-the-pr-to-be-merged">等待 PR 合并</a><a class="h2" href="#test-your-knowledge">检验所学</a></aside></div>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#1-read-the-written-guide-for-the-chapter-and-2-train-a-model-using-what-you-learned-in-the-chapter">1. 阅读本章的文字指南和 2. 运用本章所学训练一个模型</a><a class="h2" href="#3-push-the-model-to-the-hugging-face-hub">3. 将模型推送到 Hugging Face Hub</a><a class="h2" href="#4-evaluate-the-model-using-hf-jobs">4. 使用 hf jobs 进行 Model Evaluation（模型评估）</a><a class="h2" href="#5-open-a-pull-request-on-the-leaderboard-space">5. 向 leaderboard Space 提交 pull request</a><a class="h3" href="#add-your-model-s-results-to-submissions-json">把模型的 Evaluation 结果添加到 submissions.json</a><a class="h3" href="#share-you-evaluation-command-in-the-pr-text">在 PR 正文中附上 Evaluation 命令</a><a class="h3" href="#wait-for-the-pr-to-be-merged">等待 PR 合并</a><a class="h2" href="#test-your-knowledge">检验所学</a></aside></div>
 </body></html>

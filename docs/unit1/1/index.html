@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>使用 SmolLM3 入门 Instruction Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/1/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<title>Instruction Tuning 入门：使用 SmolLM3 · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/1/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/1">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
 <div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/" aria-current="page">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
-<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="introduction-to-instruction-tuning-with-smollm3">使用 SmolLM3 入门 Instruction Tuning</h1>
-<p>欢迎来到这门小巧的 fine-tuning（微调）课程！本单元将带你使用 <strong>SmolLM3</strong> 学习 Instruction Tuning（指令微调）。SmolLM3 是 Hugging Face 最新推出的 30 亿参数模型，在同等规模的模型中达到了领先水平，适合用来学习和实验。</p>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="introduction-to-instruction-tuning-with-smollm3">Instruction Tuning 入门：使用 SmolLM3</h1>
+<p>欢迎来到这门小巧的 Fine-Tuning（微调）课程！本单元将带你使用 <strong>SmolLM3</strong> 学习 Instruction Tuning（指令微调）。SmolLM3 是 Hugging Face 最新推出的 30 亿参数模型，在同等规模的模型中达到了领先水平，适合用来学习和实验。</p>
 <blockquote>
 <p><strong>提示</strong></p>
-<p>学完本课程，你将能够使用 SFT 对 LLM 进行 fine-tuning。这门课程短小紧凑，进度较快。如果你想从更循序渐进的内容入手，可以看看 <a href="https://huggingface.co/learn/llm-course/chapter1/1">LLM Course</a>。</p>
+<p>学完本课程，你将能够使用 SFT 对 LLM 进行 Fine-Tuning。这门课程短小紧凑，进度较快。如果你想从更循序渐进的内容入手，可以看看 <a href="https://huggingface.co/learn/llm-course/chapter1/1">LLM Course</a>。</p>
 <p>学完本单元并完成作业后，记得通过<a href="https://huggingface.co/spaces/smol-course/unit_1_quiz">测验</a>检验学习成果！</p>
 </blockquote>
 <h2 id="what-is-instruction-tuning">什么是 Instruction Tuning？</h2>
-<p>Instruction Tuning 将预训练语言模型调整为能够遵循人的指令并参与对话的模型。<a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base"><code>SmolLM3-3B-Base</code></a> 这样的 base model（基础模型）学习预测下一个 token，而 <a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B"><code>SmolLM3-3B</code></a> 这样的模型则经过专门训练，可以：</p>
+<p>Instruction Tuning 将 pre-trained language model（预训练语言模型）调整为能够遵循人的指令并参与对话的模型。<a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B-Base"><code>SmolLM3-3B-Base</code></a> 这样的 Base Model（基础模型）学习预测下一个 token，而 <a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B"><code>SmolLM3-3B</code></a> 这样的模型则经过专门训练，可以：</p>
 <ul>
 <li>准确遵循用户指令</li>
 <li>自然地参与对话</li>
@@ -19,7 +19,7 @@
 <li>在多轮交互中维持上下文</li>
 <li>使用工具或 MCP server 执行任务</li>
 </ul>
-<p>通过在精心筛选的 dataset（数据集）上进行 Supervised Fine-Tuning（SFT，监督微调），文本补全模型可以成为遵循指令的助手。</p>
+<p>通过在精心筛选的 dataset（数据集）上进行 Supervised Fine-Tuning（SFT，监督微调），text completion model（文本补全模型）可以成为遵循指令的助手。</p>
 <blockquote>
 <p><strong>提示</strong></p>
 <p>LLM Course 有<a href="https://huggingface.co/learn/llm-course/en/chapter11/2">一节课</a>深入介绍 Instruction Tuning。</p>
@@ -41,12 +41,12 @@
 <ul>
 <li>SmolLM3 的 Chat Template 如何工作</li>
 <li>如何把对话转换为正确格式</li>
-<li>如何处理 system prompt（系统提示）和多轮对话</li>
+<li>如何处理 system prompt（系统提示）和 multi-turn conversation（多轮对话）</li>
 <li>如何使用 Transformers 库内置的模板支持</li>
 </ul>
 <p>详细内容见 <a href="../../unit1/2/">Chat Templates</a>。</p>
 <h3 id="supervised-fine-tuning-sft">Supervised Fine-Tuning（SFT）</h3>
-<p>Supervised Fine-Tuning 是让预训练模型遵循指令的核心技术。你将掌握：</p>
+<p>Supervised Fine-Tuning 是让 Pre-trained Model 遵循指令的核心技术。你将掌握：</p>
 <ul>
 <li>SFT 的基本原理与适用时机</li>
 <li>如何使用 SmolTalk2 dataset</li>
@@ -58,9 +58,9 @@
 <p>通过由浅入深的练习应用所学内容：</p>
 <ul>
 <li>为 Instruction Tuning 处理 dataset</li>
-<li>针对不同任务对 SmolLM3 进行 fine-tuning</li>
+<li>针对不同任务对 SmolLM3 进行 Fine-Tuning</li>
 <li>同时使用 Python API 和 CLI（命令行界面）工具</li>
-<li>比较 base model 与 fine-tuned model（微调后的模型）的表现</li>
+<li>比较 Base Model 与 Fine-Tuned Model（微调后的模型）的表现</li>
 </ul>
 <p>完整练习和示例见<a href="../../unit1/4/">练习</a>。</p>
 <h3 id="hugging-face-jobs">Hugging Face Jobs</h3>
@@ -69,11 +69,11 @@
 <h2 id="what-you-ll-build">学完后你会完成什么</h2>
 <p>完成本单元后，你将：</p>
 <ul>
-<li>在自定义 dataset 上对自己的 SmolLM3 模型完成 fine-tuning</li>
+<li>在自定义 dataset 上对自己的 SmolLM3 模型完成 Fine-Tuning</li>
 <li>理解 Chat Template 的格式和对话结构</li>
 <li>掌握通过代码和 CLI 训练模型的方法</li>
 <li>将模型部署到 Hugging Face Hub 供他人使用</li>
-<li>具备学习更高级 fine-tuning 技术的基础</li>
+<li>具备学习更高级 Fine-Tuning 技术的基础</li>
 </ul>
 <p>接下来开始学习 Instruction Tuning！</p>
 <h2 id="references">参考资料</h2>
@@ -82,8 +82,8 @@
 <li><a href="https://github.com/huggingface/trl/blob/main/trl/scripts/sft.py">TRL 的 Supervised Fine-Tuning 脚本</a></li>
 <li><a href="https://huggingface.co/docs/trl/main/en/sft_trainer">TRL 的 <code>SFTTrainer</code></a></li>
 <li><a href="https://huggingface.co/papers/2305.18290">Direct Preference Optimization 论文</a></li>
-<li><a href="https://www.philschmid.de/fine-tune-google-gemma">如何使用 ChatML 和 Hugging Face TRL 对 Google Gemma 进行 fine-tuning</a></li>
-<li><a href="https://huggingface.co/learn/cookbook/en/fine_tuning_llm_to_generate_persian_product_catalogs_in_json_format">对 LLM 进行 fine-tuning，生成 JSON 格式的波斯语产品目录</a></li>
+<li><a href="https://www.philschmid.de/fine-tune-google-gemma">如何使用 ChatML 和 Hugging Face TRL 对 Google Gemma 进行 Fine-Tuning</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/en/fine_tuning_llm_to_generate_persian_product_catalogs_in_json_format">对 LLM 进行 Fine-Tuning，生成 JSON 格式的波斯语产品目录</a></li>
 </ul>
 </article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/1.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit0/1/"><small>上一节</small>欢迎来到 Fine-Tuning 课程</a><a href="../../unit1/2/"><small>下一节</small>Chat Templates</a></nav></main>
 <aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#what-is-instruction-tuning">什么是 Instruction Tuning？</a><a class="h2" href="#why-smollm3-for-learning">为什么用 SmolLM3 学习？</a><a class="h2" href="#module-overview">单元概览</a><a class="h3" href="#chat-templates">Chat Templates</a><a class="h3" href="#supervised-fine-tuning-sft">Supervised Fine-Tuning（SFT）</a><a class="h3" href="#hands-on-exercises">实践练习</a><a class="h3" href="#hugging-face-jobs">Hugging Face Jobs</a><a class="h2" href="#what-you-ll-build">学完后你会完成什么</a><a class="h2" href="#references">参考资料</a></aside></div>

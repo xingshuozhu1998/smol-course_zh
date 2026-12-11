@@ -1,18 +1,18 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>使用 SmolLM3 进行 Supervised Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/3/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<title>Supervised Fine-Tuning：使用 SmolLM3 · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/3/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/3">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
 <div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/" aria-current="page">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
-<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="supervised-fine-tuning-with-smollm3">使用 SmolLM3 进行 Supervised Fine-Tuning</h1>
-<p>Supervised Fine-Tuning（SFT，监督微调）是 Instruction Tuning（指令微调）的基础。它能把 base model（基础模型）调整为遵循指令的助手。本节将介绍如何使用实际的 dataset（数据集）和适用于生产的工具对 <strong>SmolLM3</strong> 进行 fine-tuning（微调）。</p>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="supervised-fine-tuning-with-smollm3">Supervised Fine-Tuning：使用 SmolLM3</h1>
+<p>Supervised Fine-Tuning（SFT，监督微调）是 Instruction Tuning（指令微调）的基础。它能把 Base Model（基础模型）调整为遵循指令的助手。本节将介绍如何使用实际的 dataset（数据集）和适用于生产的工具对 <strong>SmolLM3</strong> 进行 Fine-Tuning（微调）。</p>
 <h2 id="what-is-supervised-fine-tuning">什么是 Supervised Fine-Tuning？</h2>
-<p>SFT 是在特定任务的带标注 dataset 上继续训练预训练模型的过程，可以把它理解为一种专门训练：</p>
+<p>SFT 是在特定任务的带标注的 dataset 上继续训练 Pre-trained Model（预训练模型）的过程，可以把它理解为一种专门训练：</p>
 <ul>
 <li>Pre-training（预训练）使模型具备一般的语言理解能力，类似学习阅读。</li>
 <li>Supervised Fine-Tuning 教会模型特定的技能与行为，类似学习执行某项任务。</li>
 </ul>
-<p>SFT 主要是为了<strong>调整模型运用已有知识的方式</strong>。预训练模型已经理解语言和语法，并吸收了大量事实信息。SFT 会把这些通用能力应用到特定的使用方式、回答风格和任务要求上。</p>
-<p>这种方法可以利用 pre-training 学到的丰富表征，所需算力也远少于从头训练。模型学会识别指令模式、维持对话上下文、遵循安全规范，以及按要求的格式生成回答。</p>
+<p>SFT 主要是为了<strong>调整模型运用已有知识的方式</strong>。Pre-trained Model 已经理解语言和语法，并吸收了大量事实信息。SFT 会把这些通用能力应用到特定的使用方式、回答风格和任务要求上。</p>
+<p>这种方法可以利用 Pre-training 学到的丰富表征，所需算力也远少于从头训练。模型学会识别指令模式、维持对话上下文、遵循安全规范，以及按要求的格式生成回答。</p>
 <blockquote>
 <p><strong>提示</strong></p>
 <p>开始 SFT 前，先考虑现成的 instruction-tuned model（经过指令微调的模型）配合精心设计的 prompt（提示）能否满足你的场景。SFT 需要相当多的算力和工程投入，适合在现有模型配合 prompt 仍不足以满足需求时使用。有关这一决策过程，详见 <a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a>。</p>
@@ -21,19 +21,19 @@
 <p>SmolLM3 遵循指令的能力来自多阶段训练：</p>
 <ol>
 <li><strong>Base Model</strong>（<code>SmolLM3-3B-Base</code>）：使用 11 万亿个通用文本 token 训练</li>
-<li><strong>SFT 训练</strong>：在包括 SmolTalk2 在内的精选 instruction dataset（指令数据集）上进行 fine-tuning</li>
+<li><strong>SFT 训练</strong>：在包括 SmolTalk2 在内的精选 instruction dataset（指令数据集）上进行 Fine-Tuning</li>
 <li><strong>Preference Alignment（偏好对齐）</strong>：使用 APO（Anchored Preference Optimization，锚定偏好优化）等技术进一步调整</li>
 </ol>
 <p>这些阶段使模型既掌握广泛的知识，又能给出有帮助的回答。</p>
 <h2 id="why-sft-works-the-science-behind-it">SFT 为什么有效</h2>
-<p>SFT 一边利用 pre-training 学到的丰富表征，一边调整模型的行为模式。进行 SFT 时，在特定任务的样本上用 gradient descent（梯度下降）对模型参数进行 fine-tuning。这会细微地改变模型处理和生成文本的方式，并对其行为产生重要影响。</p>
+<p>SFT 一边利用 Pre-training 学到的丰富表征，一边调整模型的行为模式。进行 SFT 时，在特定任务的样本上用 gradient descent（梯度下降）对模型参数进行 Fine-Tuning。这会细微地改变模型处理和生成文本的方式，并对其行为产生重要影响。</p>
 <p>具体来说，这一过程涉及几个机制：</p>
-<p><strong>行为适配</strong>：模型学习识别指令模式并做出恰当回应。这包括更新 attention mechanism（注意力机制），使其关注语言中的指令线索，以及调整输出分布，提高所需回答的概率。研究表明，Instruction Tuning 主要改变模型可观察到的行为，对底层知识的影响较小 <a href="https://huggingface.co/papers/2109.01652">(Wei et al., 2021)</a>。</p>
-<p><strong>任务专门化</strong>：模型学习如何在特定情境中运用已有知识。SFT 主要调整现成的能力，因此效率远高于 pre-training。研究表明，大部分事实知识来自 pre-training，而 SFT 教会模型如何恰当地组织和呈现这些知识 <a href="https://huggingface.co/papers/2203.02155">(Ouyang et al., 2022)</a>。</p>
+<p><strong>行为适配</strong>：模型学习识别指令模式并做出恰当回应。这包括更新 attention mechanism（注意力机制），使其关注语言中的指令线索，以及调整 output distribution（输出分布），提高所需回答的概率。研究表明，Instruction Tuning 主要改变模型可观察到的行为，对底层知识的影响较小 <a href="https://huggingface.co/papers/2109.01652">(Wei et al., 2021)</a>。</p>
+<p><strong>任务专门化</strong>：模型学习如何在特定情境中运用已有知识。SFT 主要调整现成的能力，因此效率远高于 Pre-training。研究表明，大部分事实知识来自 Pre-training，而 SFT 教会模型如何恰当地组织和呈现这些知识 <a href="https://huggingface.co/papers/2203.02155">(Ouyang et al., 2022)</a>。</p>
 <p><strong>Safety Alignment（安全对齐）</strong>：通过接触精心筛选的样本，模型学会给出更有帮助、更无害、更诚实的回答，包括识别哪些内容适合在特定情况下提供，哪些应该避免。InstructGPT <a href="https://huggingface.co/papers/2203.02155">(Ouyang et al., 2022)</a> 和 Constitutional AI <a href="https://huggingface.co/papers/2204.05862">(Bai et al., 2022)</a> 等工作验证了这种方法的效果。</p>
 <blockquote>
 <p><strong>提示</strong></p>
-<p>模型通过 pre-training 学到对世界的认识，SFT 则教会模型运用这些知识，做一个能为用户提供帮助的助手。</p>
+<p>模型通过 Pre-training 学到对世界的认识，SFT 则教会模型运用这些知识，做一个能为用户提供帮助的助手。</p>
 </blockquote>
 <p>从数学上看，SFT 会最小化模型预测与训练 dataset 中目标回答之间的 cross-entropy loss（交叉熵损失），逐步改变模型的概率分布，使它更倾向于生成训练样本中展示的回答类型。</p>
 <h2 id="when-to-use-supervised-fine-tuning">何时使用 Supervised Fine-Tuning</h2>
@@ -50,7 +50,7 @@
 <h2 id="the-sft-process">SFT 流程</h2>
 <p>下面按步骤介绍如何进行 SFT，以获得高质量的结果：</p>
 <h3 id="1-dataset-preparation-and-selection">1. 准备和选择 Dataset</h3>
-<p>训练数据的质量是 SFT 成功的关键。Pre-training 往往较看重数据规模，SFT 更看重质量与相关性。Dataset 应包含能准确示范目标行为的输入与输出配对。</p>
+<p>训练数据的质量是 SFT 成功的关键。Pre-training 往往较看重数据规模，SFT 更看重质量与相关性。Dataset 应包含能准确示范目标行为的 input-output pair（输入与输出配对）。</p>
 <p><strong>选择合适的 Dataset</strong>：</p>
 <ul>
 <li>SmolTalk2：用于训练 SmolLM3 的 dataset，包含高质量的指令和回答配对。</li>
@@ -59,7 +59,7 @@
 </ul>
 <p>每个训练样本应包括：</p>
 <ol>
-<li><strong>输入 prompt</strong>：用户的指令或问题</li>
+<li><strong>Input Prompt</strong>：用户的指令或问题</li>
 <li><strong>预期回答</strong>：理想的助手回答</li>
 <li><strong>上下文</strong>（可选）：所需的额外信息</li>
 </ol>
@@ -67,7 +67,7 @@
 <p><strong>提示</strong></p>
 <p>Dataset 的规模可以按以下建议选择：</p>
 <ul>
-<li>最少：基本的 fine-tuning 使用 1,000 个高质量样本。</li>
+<li>最少：基本的 Fine-Tuning 使用 1,000 个高质量样本。</li>
 <li>推荐：10,000 个以上的样本有利于获得稳健表现。</li>
 <li>以质量优先：1,000 个精心筛选的样本往往胜过 10,000 个质量一般的样本。</li>
 </ul>
@@ -83,7 +83,7 @@
 </ol>
 <p>硬件方面，你需要显存至少 16 GB 的 GPU，例如 NVIDIA RTX 4080 或 A10G。</p>
 <h3 id="3-training-configuration">3. 训练配置</h3>
-<p>选择合适的 hyperparameter（超参数）对 SFT 至关重要。目标是让模型有效学习，同时避免 overfitting（过拟合）或训练不稳定。下面介绍各参数及选择方法：</p>
+<p>选择合适的 hyperparameter（超参数）对 SFT 至关重要。目标是让模型有效学习，同时避免 Overfitting（过拟合）或训练不稳定。下面介绍各参数及选择方法：</p>
 <p><strong>关键 Hyperparameter</strong>：</p>
 <p><strong>Learning Rate（学习率）</strong>（5e-5 至 1e-4）：控制每次更新时模型权重的变化幅度</p>
 <ul>
@@ -95,7 +95,7 @@
 <ul>
 <li>较大的 batch：gradient（梯度）更稳定，但占用更多 GPU 显存。</li>
 <li>较小的 batch：占用显存更少，但 gradient 噪声更多。</li>
-<li>可以通过 gradient accumulation（梯度累积）增大有效 batch size。</li>
+<li>可以通过 Gradient Accumulation（梯度累积）增大有效 Batch Size。</li>
 </ul>
 <p><strong>Max Sequence Length（最大序列长度）</strong>（2048–4096）：每个训练样本的 token 上限</p>
 <ul>
@@ -106,10 +106,10 @@
 <p><strong>Training Steps（训练步数）</strong>（1000–5000）：参数更新的总次数</p>
 <ul>
 <li>取决于 dataset 规模：更多的数据通常需要更多步。</li>
-<li>监测 validation loss（验证损失）：停止改善时就结束训练。</li>
+<li>监测 Validation Loss（验证损失）：停止改善时就结束训练。</li>
 <li>经验值：完整遍历 dataset 3–5 个 epoch（训练轮次）。</li>
 </ul>
-<p><strong>Warmup Steps（预热步数）</strong>（总步数的 10%）：训练开始时逐渐提高 learning rate</p>
+<p><strong>Warmup Steps（预热步数）</strong>（总步数的 10%）：训练开始时逐渐提高 Learning Rate</p>
 <ul>
 <li>防止训练初期不稳定，让模型逐步适应。</li>
 <li>大多数 SFT 任务通常设为 100–500 步。</li>
@@ -129,7 +129,7 @@
 <span class="n">learning_rate</span> <span class="o">=</span> <span class="mf">2e-4</span>
 </code></pre>
 <p><strong>Batch Size</strong>：</p>
-<p>通过 gradient accumulation 可以减小单个 GPU 的 batch size。</p>
+<p>通过 Gradient Accumulation 可以减小单个 GPU 的 Batch Size。</p>
 <pre><code class="language-python"><span class="c1"># Limited GPU Memory</span>
 <span class="n">per_device_train_batch_size</span> <span class="o">=</span> <span class="mi">2</span>
 <span class="n">gradient_accumulation_steps</span> <span class="o">=</span> <span class="mi">8</span>
@@ -157,7 +157,7 @@
 </code></pre>
 </blockquote>
 <h3 id="4-monitoring-and-evaluation">4. 监控和 Evaluation</h3>
-<p>有效的监控对 SFT 至关重要。Pre-training 主要关注 loss 是否下降，SFT 还需要同时观察定量指标和实际输出质量。这样才能确认模型学到了目标行为，并及时发现 overfitting 或其他不希望出现的模式。</p>
+<p>有效的监控对 SFT 至关重要。Pre-training 主要关注 loss 是否下降，SFT 还需要同时观察定量指标和实际输出质量。这样才能确认模型学到了目标行为，并及时发现 Overfitting 或其他不希望出现的模式。</p>
 <p><strong>需要跟踪的主要指标</strong>：</p>
 <p><strong>Training Loss（训练损失）</strong>：应平稳下降，速度不宜过快</p>
 <ul>
@@ -165,11 +165,11 @@
 <li>警示信号：突增、振荡或进入平台期。</li>
 <li>典型范围：从约 2–4 开始，应降至 0.5–1.5。</li>
 </ul>
-<p><strong>Validation Loss</strong>：判断 overfitting 最重要的指标</p>
+<p><strong>Validation Loss</strong>：判断 Overfitting 最重要的指标</p>
 <ul>
-<li>应与 training loss 同向变化：差距较小表明泛化能力较好。</li>
-<li>差距扩大：可能出现 overfitting，模型可能正在记忆训练数据。</li>
-<li>可用于 early stopping（提前停止）：当 validation loss 不再改善时停止训练。</li>
+<li>应与 Training Loss 同向变化：差距较小表明泛化能力较好。</li>
+<li>差距扩大：可能出现 Overfitting，模型可能正在记忆训练数据。</li>
+<li>可用于 early stopping（提前停止）：当 Validation Loss 不再改善时停止训练。</li>
 </ul>
 <p><strong>输出样本</strong>：定期检查实际输出的质量</p>
 <ul>
@@ -177,34 +177,34 @@
 <li>检查格式的一致性：确认模型遵循目标回答模式。</li>
 <li>留意表现退化：检查是否输出重复或无意义的内容。</li>
 </ul>
-<p><strong>资源使用情况</strong>：跟踪 GPU 显存和训练速度</p>
+<p><strong>Resource Usage（资源使用情况）</strong>：跟踪 GPU 显存和训练速度</p>
 <ul>
-<li>显存占用突增：可能是 batch size 过大。</li>
+<li>显存占用突增：可能是 Batch Size 过大。</li>
 <li>训练慢：可能是数据加载或处理效率较低。</li>
 </ul>
 <h2 id="understanding-loss-patterns-in-sft">理解 SFT 的 Loss 曲线</h2>
-<p>Training loss 通常经历三个阶段，<a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a> 中的图示给出了一个例子：</p>
+<p>Training Loss 通常经历三个阶段，<a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a> 中的图示给出了一个例子：</p>
 <div class="flex justify-center">
 <img src="https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/nlp_course_sft_loss_graphic.png" alt="SFT Training Progress" width="80%"/>
 </div>
 <ol>
 <li><strong>开始时迅速下降</strong>：模型快速适应新的数据分布</li>
-<li><strong>逐步趋于稳定</strong>：随着模型逐渐适应，learning rate 降低</li>
-<li><strong>收敛</strong>：Loss 值趋于稳定，表示训练完成</li>
+<li><strong>逐步趋于稳定</strong>：随着模型逐渐适应，Learning Rate 降低</li>
+<li><strong>Convergence（收敛）</strong>：Loss 值趋于稳定，表示训练完成</li>
 </ol>
-<p><strong>正常的训练模式</strong>：训练成功的一个主要指标是 training loss 与 validation loss 相差较小，表明模型很可能学到了可以泛化的模式。</p>
+<p><strong>正常的训练模式</strong>：训练成功的一个主要指标是 Training Loss 与 Validation Loss 相差较小，表明模型很可能学到了可以泛化的模式。</p>
 <h2 id="warning-signs-to-watch-for">值得关注的警示信号</h2>
 <p>有几种 loss 曲线的模式可能提示问题：</p>
 <h3 id="overfitting-pattern">Overfitting（过拟合）</h3>
 <div class="flex justify-center">
 <img src="https://huggingface.co/datasets/smol-course/images/resolve/main/sft_loss_1.png" alt="SFT Overfitting Pattern" width="80%"/>
 </div>
-<p>如果 validation loss 上升而 training loss 持续下降，说明模型出现了 overfitting。可以考虑：</p>
+<p>如果 Validation Loss 上升而 Training Loss 持续下降，说明模型出现了 Overfitting。可以考虑：</p>
 <ul>
 <li>减少 training steps 或 epoch</li>
 <li>扩大 dataset 或增加数据多样性</li>
 <li>使用 regularization（正则化）技术</li>
-<li>根据 validation loss 使用 early stopping</li>
+<li>根据 Validation Loss 使用 early stopping</li>
 </ul>
 <h3 id="underfitting-pattern">Underfitting（欠拟合）</h3>
 <div class="flex justify-center">
@@ -212,7 +212,7 @@
 </div>
 <p>如果 loss 没有明显改善，模型可能遇到了以下问题：</p>
 <ul>
-<li>学习速度过慢（尝试提高 learning rate）</li>
+<li>学习速度过慢（尝试提高 Learning Rate）</li>
 <li>难以应对任务的复杂度（检查数据质量）</li>
 <li>受到模型架构限制（考虑选择不同规模的模型）</li>
 </ul>
@@ -220,7 +220,7 @@
 <div class="flex justify-center">
 <img src="https://huggingface.co/datasets/smol-course/images/resolve/main/sft_loss_3.png" alt="SFT Memorization Pattern" width="80%"/>
 </div>
-<p>极低的 loss 可能意味着模型只记住了训练样本，未学会泛化。留意以下迹象：</p>
+<p>极低的 loss 可能意味着模型出现了 memorization，未学会泛化。留意以下迹象：</p>
 <ul>
 <li>模型在新的相似样本上表现不佳</li>
 <li>输出缺少多样性或创造性</li>
@@ -230,7 +230,7 @@
 <p><strong>提示</strong></p>
 <p>关于如何解读 loss，详见 <a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a>。</p>
 </blockquote>
-<p><strong>使用 Trackio 跟踪实验</strong>：
+<p><strong>使用 Trackio 进行 Experiment Tracking（实验跟踪）</strong>：
 若需全面跟踪实验，建议使用 <strong><a href="https://huggingface.co/docs/trackio">Trackio</a></strong>。这是建立在 Hugging Face 基础设施上的免费轻量实验跟踪库，提供以下特性：</p>
 <ul>
 <li>可直接替换：兼容 <code>wandb.init</code>、<code>wandb.log</code> 和 <code>wandb.finish</code> 的 API。</li>
@@ -281,7 +281,7 @@
 <li><code>loss</code>：当前日志记录区间内，对未被 mask（掩蔽）的 token 计算的平均 cross-entropy loss。</li>
 <li><code>entropy</code>：对未被 mask 的 token，模型预测的 token 分布的平均 entropy（熵）。</li>
 <li><code>mean_token_accuracy</code>：在未被 mask 的 token 中，模型第一候选预测与实际 token 相同的比例。</li>
-<li><code>learning_rate</code>：当前的 learning rate。使用 scheduler（调度器）时，该值可能动态变化。</li>
+<li><code>learning_rate</code>：当前的 Learning Rate。使用 scheduler（调度器）时，该值可能动态变化。</li>
 <li><code>grad_norm</code>：gradient clipping（梯度裁剪）前计算的 gradient L2 norm（L2 范数）。</li>
 </ul>
 <h2 id="expected-dataset-type-and-format">支持的 Dataset 类型和格式</h2>
@@ -335,7 +335,7 @@
 <h2 id="chat-templates-in-training">训练中的 Chat Templates</h2>
 <p>接下来回顾一下 Chat Templates 在训练中的用途。正确应用 Chat Templates 对模型性能至关重要。以下是主要注意事项和实践方法：</p>
 <h3 id="preprocessing-and-tokenization">Preprocessing 和 Tokenization</h3>
-<p>训练时，每个样本应包含一个 <strong>text 字段</strong>或一对 <strong>(prompt, completion)</strong>，具体取决于 dataset 的格式。格式详见 <a href="https://huggingface.co/docs/trl/dataset_formats">Dataset formats</a>。
+<p>训练时，每个样本应包含一个 <strong>text field（文本字段）</strong> 或一对 <strong>(prompt, completion)</strong>，具体取决于 dataset 的格式。格式详见 <a href="https://huggingface.co/docs/trl/dataset_formats">Dataset formats</a>。
 <a href="https://huggingface.co/docs/trl/sft_trainer"><code>SFTTrainer</code></a> 使用模型的 tokenizer（分词器）对输入进行 tokenization（分词）。如果分别提供 prompt 和 completion，trainer 会先将两者拼接再进行 tokenization。</p>
 <h3 id="computing-the-loss">计算 Loss</h3>
 <p><img src="https://huggingface.co/datasets/trl-lib/documentation-images/resolve/main/sft_figure.png" alt="SFT 示意图" /></p>
@@ -364,7 +364,7 @@
 <h3 id="trl-s-architecture">TRL 的架构</h3>
 <p>TRL 建立在 Hugging Face 生态之上：</p>
 <ul>
-<li>Transformers：加载模型和执行 inference（推理）。</li>
+<li>Transformers：加载模型和执行 Inference（推理）。</li>
 <li>Datasets：处理与管理数据。</li>
 <li>Accelerate：distributed training（分布式训练）和优化。</li>
 <li>PEFT：Parameter-Efficient Fine-Tuning（参数高效微调，包括 LoRA、QLoRA）。</li>
@@ -375,7 +375,7 @@
 <p>TRL 与其他训练库的比较：</p>
 <ul>
 <li>TRL：专用于 LLM 训练，面向 Instruction Tuning。</li>
-<li>Transformers Trainer：通用 trainer，适合基本的 fine-tuning。</li>
+<li>Transformers Trainer：通用 trainer，适合基本的 Fine-Tuning。</li>
 <li>DeepSpeed：专注于大规模 distributed training。</li>
 <li>Accelerate：提供底层 distributed training 原语。</li>
 </ul>
@@ -438,8 +438,8 @@ trl<span class="w"> </span>sft<span class="w"> </span><span class="se">\</span>
 <p><a href="../../unit1/5/">使用 Hugging Face Jobs 训练</a>介绍了如何使用全托管的云端训练设施，包括高端 GPU、自动扩缩容和集成监控。</p>
 <h2 id="key-takeaways">要点回顾</h2>
 <ol>
-<li><strong>SFT 的用途</strong>：将 base model 调整为遵循指令的助手</li>
-<li><strong>数据质量</strong>：高质量的 dataset 能改善模型 fine-tuning 的效果，值得花时间筛选和整理</li>
+<li><strong>SFT 的用途</strong>：将 Base Model 调整为遵循指令的助手</li>
+<li><strong>数据质量</strong>：高质量的 dataset 能改善模型 Fine-Tuning 的效果，值得花时间筛选和整理</li>
 <li><strong>监控</strong>：观察 loss 曲线和实际输出，尽早发现问题</li>
 <li><strong>TRL 工具</strong>：覆盖从研究到生产的语言模型训练流程</li>
 <li><strong>SmolLM3</strong>：在可用于实际任务的同时，规模也适合用于学习</li>
@@ -452,7 +452,7 @@ trl<span class="w"> </span>sft<span class="w"> </span><span class="se">\</span>
 <h2 id="next-steps">下一步</h2>
 <p>了解原理后，可以选择适合自己的训练方式：</p>
 <p><a href="../../unit1/5/">使用 Hugging Face Jobs 训练</a>：借助云端基础设施进行训练
-<a href="../../unit1/4/">实践练习</a>：在本地或云端对自己的 SmolLM3 模型进行 fine-tuning</p>
+<a href="../../unit1/4/">实践练习</a>：在本地或云端对自己的 SmolLM3 模型进行 Fine-Tuning</p>
 <h2 id="resources-and-further-reading">参考资料与延伸阅读</h2>
 <ul>
 <li><a href="../../unit1/5/">使用 Hugging Face Jobs 训练</a>：用全托管基础设施在云端训练</li>

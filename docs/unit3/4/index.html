@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>动手练习：微调 SmolVLM2-2.2B-Instruct · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit3/4/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<title>动手练习：SmolVLM2-2.2B-Instruct Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit3/4/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
 <body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit3/4">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
 <div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details open><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/" aria-current="page">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
-<main id="main"><div class="crumb">3. Vision Language Models</div><article><h1 id="hands-on-exercises-fine-tuning-smolvlm2-2-2b-instruct">动手练习：微调 SmolVLM2-2.2B-Instruct</h1>
+<main id="main"><div class="crumb">3. Vision Language Models</div><article><h1 id="hands-on-exercises-fine-tuning-smolvlm2-2-2b-instruct">动手练习：SmolVLM2-2.2B-Instruct Fine-Tuning</h1>
 <aside class="notebooks"><a href="https://colab.research.google.com/github/huggingface/smol-course/blob/main/notebooks/4/4.ipynb">Google Colab · 英文原版</a> <a href="https://colab.research.google.com/github/xingshuozhu1998/smol-course_zh/blob/main/notebooks/zh/4/4.ipynb">Google Colab · 中文 notebook</a></aside>
 <p>在本节练习中，你将使用 <strong>HuggingFaceTB/SmolVLM2-2.2B-Instruct</strong>，把学过的 VLM 知识应用到实际操作中。<br />
 练习会从基础概念逐步过渡到进阶方法，帮助你积累实际操作经验。</p>
@@ -11,10 +11,10 @@
 <p>完成练习后，你将能够完成以下操作。</p>
 <ul>
 <li><strong>处理 VLM 数据集</strong>，探索和准备 <strong>HuggingFaceM4/ChartQA</strong>。</li>
-<li><strong>优化训练</strong>，使用 <strong>Quantization（量化）</strong> 和 <strong>PEFT（参数高效微调）</strong> 提高微调效率。</li>
-<li><strong>实际微调模型</strong>，分别使用 Python API（程序接口）和 CLI（命令行界面）工具训练 <strong>HuggingFaceTB/SmolVLM2-2.2B-Instruct</strong>。</li>
+<li><strong>优化训练</strong>，使用 <strong>Quantization（量化）</strong> 和 <strong>PEFT（Parameter-Efficient Fine-Tuning，参数高效微调）</strong> 提高 Fine-Tuning（微调）效率。</li>
+<li><strong>实践 Fine-Tuning</strong>，分别使用 Python API（程序接口）和 CLI（命令行界面）工具训练 <strong>HuggingFaceTB/SmolVLM2-2.2B-Instruct</strong>。</li>
 <li><strong>让数据集适配 TRL</strong>，准备可以直接用于 TRL 训练流程的 VLM 数据集。</li>
-<li><strong>将流程用于生产环境</strong>，了解如何扩展和管理可用于生产的 <strong>VLM 微调流程</strong>。</li>
+<li><strong>将流程用于生产环境</strong>，了解如何扩展和管理可用于生产的 <strong>VLM Fine-Tuning 流程</strong>。</li>
 </ul>
 <h3 id="exercise-1-explore-smolvlm2-2-2b-instruct">练习 1：探索 <code>SmolVLM2-2.2B-Instruct</code></h3>
 <p><strong>目标</strong>是熟悉 <code>SmolVLM2-2.2B-Instruct</code> 模型，并用数据集中的一条样本评估模型表现。</p>
@@ -51,7 +51,7 @@ pip<span class="w"> </span>install<span class="w"> </span>transformers<span clas
 <span class="p">)</span>
 </code></pre>
 <h4 id="2-authenticate-with-hugging-face">2. 登录 Hugging Face</h4>
-<p>如果要使用私有模型，或像本练习一样<strong>将微调后的模型推送到 Hub</strong>，就需要登录 Hugging Face 帐号。</p>
+<p>如果要使用私有模型，或像本练习一样<strong>将完成 Fine-Tuning 的模型推送到 Hub</strong>，就需要登录 Hugging Face 帐号。</p>
 <blockquote>
 <p><strong>提示</strong></p>
 <p>你可以在个人设置中的 <a href="https://huggingface.co/settings/tokens">Hugging Face 访问令牌页面</a>创建并复制访问令牌。</p>
@@ -102,8 +102,8 @@ pip<span class="w"> </span>install<span class="w"> </span>transformers<span clas
 <span class="n">plt</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
 </code></pre>
 <p><img src="https://huggingface.co/datasets/smol-course/images/resolve/main/model_output.png" alt="模型输出" /></p>
-<h3 id="build-a-chat-style-prompt">构造对话式 prompt</h3>
-<p>我们先创建一个<strong>对话消息列表</strong>，其中包含图像和用户问题。</p>
+<h3 id="build-a-chat-style-prompt">构造 Chat-style Prompt（对话式提示）</h3>
+<p>我们先创建一个<strong>Chat Message List（对话消息列表）</strong>，其中包含图像和用户问题。</p>
 <p>再用 <code>processor.apply_chat_template</code> 将列表转换成模型所需的输入格式。</p>
 <pre><code class="language-python"><span class="c1"># Define a chat-style prompt</span>
 <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
@@ -125,8 +125,8 @@ pip<span class="w"> </span>install<span class="w"> </span>transformers<span clas
 Assistant:
 </code></pre>
 </details>
-<h3 id="run-inference">运行推理</h3>
-<p>我们用 processor 将对话 prompt 和图像转换为 tensor（张量），再让模型生成回答。
+<h3 id="run-inference">运行 Inference（推理）</h3>
+<p>我们用 processor 将 Chat-style Prompt 和图像转换为 tensor（张量），再让模型生成回答。
 最后，将输出的 token 解码为文本。</p>
 <pre><code class="language-python"><span class="c1"># Tokenize input</span>
 <span class="n">inputs</span> <span class="o">=</span> <span class="n">processor</span><span class="p">(</span><span class="n">images</span><span class="o">=</span><span class="p">[</span><span class="n">image</span><span class="p">],</span> <span class="n">text</span><span class="o">=</span><span class="n">chat_prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
@@ -149,17 +149,17 @@ Assistant:
 <pre><code class="language-text"> 3.
 </code></pre>
 </details>
-<p>模型给出的答案为 3，样本中的标注答案为 6。微调有助于改善模型在这类问题上的表现。了解了如何用 <strong>SmolVLM2-2.2B-Instruct</strong> 构造 prompt 并生成回答后，接下来使用 <strong>LoRA（Low-Rank Adaptation，低秩适配）</strong> 高效地<strong>微调</strong>模型。这种方法可以用较少的资源训练大型模型，让它适应特定的下游任务。</p>
-<h2 id="exercise-2-fine-tune-the-model-using-lora">练习 2：使用 LoRA 微调模型</h2>
-<p>在本练习中，我们用 <strong>LoRA</strong> 高效微调 VLM。</p>
-<p>LoRA 将<strong>可训练的低秩矩阵</strong>加入模型的现有层，使<strong>大型模型仅需训练少量参数即可完成微调</strong>。<br />
+<p>模型给出的答案为 3，样本中的标注答案为 6。Fine-Tuning 有助于改善模型在这类问题上的表现。了解了如何用 <strong>SmolVLM2-2.2B-Instruct</strong> 构造 prompt 并生成回答后，接下来使用 <strong>LoRA（Low-Rank Adaptation，低秩适配）</strong> 对模型进行高效的 <strong>Fine-Tuning</strong>。这种方法可以用较少的资源训练大型模型，让它适应特定的下游任务。</p>
+<h2 id="exercise-2-fine-tune-the-model-using-lora">练习 2：使用 LoRA 进行 Fine-Tuning</h2>
+<p>在本练习中，我们用 <strong>LoRA</strong> 对 VLM 进行高效的 Fine-Tuning。</p>
+<p>LoRA 将<strong>可训练的 Low-rank Matrices（低秩矩阵）<strong>加入模型的现有层，使</strong>大型模型仅需训练少量参数即可完成 Fine-Tuning</strong>。<br />
 这种方法可以在保持模型性能的同时降低显存占用并加快训练。</p>
 <pre><code class="language-python"><span class="n">system_message</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;You are a Vision Language Model specialized in interpreting visual data from chart images.</span>
 <span class="s2">Your task is to analyze the provided chart image and respond to queries with concise answers, usually a single word, number, or short phrase.</span>
 <span class="s2">The charts include a variety of types (e.g., line charts, bar charts) and contain colors, labels, and text.</span>
 <span class="s2">Focus on delivering accurate, succinct answers based on the visual information. Avoid additional explanation unless absolutely necessary.&quot;&quot;&quot;</span>
 </code></pre>
-<p>我们把数据集整理为<strong>对话格式</strong>。每条样本包含以下内容。</p>
+<p>我们把数据集整理为 <strong>Chatbot-style Structure（聊天机器人对话结构）</strong>。每条样本包含以下内容。</p>
 <ul>
 <li>定义助手角色的 <strong>System Message（系统消息）</strong></li>
 <li><strong>图表图像</strong></li>
@@ -211,7 +211,7 @@ Assistant:
 <li><code>target_modules</code> 指定模型中需要适配的模块。</li>
 <li><code>task_type</code> 设为 Causal Language Modeling（因果语言建模）。</li>
 </ul>
-<p>接着使用 <code>get_peft_model</code> 将 LoRA 应用到基础模型，并输出可训练参数的统计信息，核实 LoRA 的配置已生效。</p>
+<p>接着使用 <code>get_peft_model</code> 将 LoRA 应用到 Base Model（基础模型），并输出可训练参数的统计信息，核实 LoRA 的配置已生效。</p>
 <pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span><span class="p">,</span> <span class="n">get_peft_model</span>
 
 <span class="c1"># Configure LoRA</span>
@@ -237,7 +237,7 @@ Assistant:
 <li><code>learning_rate</code> 设置优化过程中的学习率。</li>
 <li><code>train_dataset</code> 和 <code>eval_dataset</code> 分别传入你准备的训练集和评估集。</li>
 </ul>
-<p>完成配置后，Trainer（训练器）就可以使用 PEFT 和 LoRA 进行微调。</p>
+<p>完成配置后，Trainer（训练器）就可以使用 PEFT 和 LoRA 进行 Fine-Tuning。</p>
 <pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTConfig</span><span class="p">,</span> <span class="n">SFTTrainer</span>
 
 <span class="c1"># Configure training arguments using SFTConfig</span>
@@ -271,7 +271,7 @@ Assistant:
 <h3 id="train-and-save-the-model">训练并保存模型</h3>
 <p>现在开始运行训练并保存结果。</p>
 <ol>
-<li><code>trainer.train()</code> 启动 LoRA 微调。</li>
+<li><code>trainer.train()</code> 启动基于 LoRA 的 Fine-Tuning。</li>
 <li><code>trainer.save_model()</code> 将训练好的模型保存到本地。</li>
 </ol>
 <p>完成后，模型只需极少量的额外参数就能用于下游任务。</p>
@@ -281,17 +281,17 @@ Assistant:
 <span class="c1"># Save the model</span>
 <span class="n">trainer</span><span class="o">.</span><span class="n">save_model</span><span class="p">(</span><span class="n">training_args</span><span class="o">.</span><span class="n">output_dir</span><span class="p">)</span>
 </code></pre>
-<p>学会通过 Python 使用 LoRA 微调后，就可以用 <strong>TRL CLI</strong> 将流程用于<strong>生产环境</strong>。这样无需编写完整的 Python 脚本，也可以自动微调并构建可复现的训练流程。</p>
+<p>学会通过 Python 使用 LoRA 进行 Fine-Tuning 后，就可以用 <strong>TRL CLI</strong> 将流程用于<strong>生产环境</strong>。这样无需编写完整的 Python 脚本，也可以自动运行 Fine-Tuning 并构建可复现的训练流程。</p>
 <h2 id="exercise-3-production-workflow-with-trl-cli">练习 3：使用 TRL CLI 运行生产训练流程</h2>
-<p>在前面的练习中，我们用 Python API 微调了 <strong>SmolVLM2-2.2B-Instruct</strong>，并了解了如何准备数据集和生成对话式 prompt。</p>
-<p>本练习演示如何通过 <strong>TRL CLI</strong> 微调模型，这是生产环境中常见的做法。CLI 让你无需编写 Python 脚本即可运行实验和管理训练。你可以<a href="../../unit1/4/#exercise-4-production-workflow-with-trl-cli">回顾第 1 单元的介绍</a>，其中的概念和排查方法同样适用。</p>
+<p>在前面的练习中，我们用 Python API 对 <strong>SmolVLM2-2.2B-Instruct</strong> 进行了 Fine-Tuning，并了解了如何准备数据集和生成 Chat-style Prompt。</p>
+<p>本练习演示如何通过 <strong>TRL CLI</strong> 对模型进行 Fine-Tuning，这是生产环境中常见的做法。CLI 让你无需编写 Python 脚本即可运行实验和管理训练。你可以<a href="../../unit1/4/#exercise-4-production-workflow-with-trl-cli">回顾第 1 单元的介绍</a>，其中的概念和排查方法同样适用。</p>
 <p>TRL CLI 沿用 Python API 的训练逻辑和配置选项，并通过简洁的命令行界面提供这些功能。模型、数据集、训练 Hyperparameter（超参数）和输出位置都可以在一条命令中指定。</p>
-<p>下面的示例演示如何在 <strong>trl-lib/llava-instruct-mix</strong> 数据集上微调 <strong>SmolVLM2-2.2B-Instruct</strong>。示例介绍如何使用 LoRA 进行参数高效微调，通过 Mixed Precision（混合精度）加快训练，以及按需将模型推送到 Hub，与他人共享。</p>
+<p>下面的示例演示如何在 <strong>trl-lib/llava-instruct-mix</strong> 数据集上对 <strong>SmolVLM2-2.2B-Instruct</strong> 进行 Fine-Tuning。示例介绍如何使用 LoRA 进行 Parameter-Efficient Fine-Tuning，通过 Mixed Precision（混合精度）加快训练，以及按需将模型推送到 Hub，与他人共享。</p>
 <p>这里改用这个数据集，因为它已经按前面介绍的 VLM 训练格式整理好。</p>
 <ul>
-<li><code>--model_name_or_path</code> 指定要微调的基础模型。</li>
+<li><code>--model_name_or_path</code> 指定要进行 Fine-Tuning 的 Base Model。</li>
 <li><code>--dataset_name</code> 和 <code>--dataset_config</code> 指定数据集和子集。</li>
-<li><code>--output_dir</code> 指定保存微调模型的本地目录。</li>
+<li><code>--output_dir</code> 指定保存完成 Fine-Tuning 的模型的本地目录。</li>
 <li><code>--per_device_train_batch_size</code> 和 <code>--gradient_accumulation_steps</code> 控制有效 Batch Size（批次大小）和显存占用。</li>
 <li><code>--learning_rate</code>、<code>--num_train_epochs</code> 和 <code>--max_length</code> 设置主要的训练 Hyperparameter。</li>
 <li><code>--bf16</code> 启用 Mixed Precision，在兼容的 GPU 上加快训练并降低显存占用。</li>
@@ -315,9 +315,9 @@ Assistant:
 <span class="w">    </span>--hub_model_id<span class="w"> </span>your-username/smolvlm2-2.2b-instruct-sft-cli
 </code></pre>
 <h2 id="exercise-4-training-with-hugging-face-jobs">练习 4：使用 Hugging Face Jobs 训练</h2>
-<p><a href="../../unit1/5/">第 1 单元</a>介绍了 <strong>Hugging Face Jobs（HF Jobs）</strong>，并演示了如何用这项托管云服务微调模型。<br />
+<p><a href="../../unit1/5/">第 1 单元</a>介绍了 <strong>Hugging Face Jobs（HF Jobs）</strong>，并演示了如何用这项托管云服务对模型进行 Fine-Tuning。<br />
 HF Jobs 提供<strong>全托管的模型训练基础设施</strong>，省去了在本地设置 GPU、管理依赖和配置环境的工作。<strong>SFT 训练</strong>通常耗费较多资源和时间，因此很适合使用这项服务。</p>
-<p>沿用同样的方法，我们可以用 HF Jobs 微调 VLM。<br />
+<p>沿用同样的方法，我们可以用 HF Jobs 对 VLM 进行 Fine-Tuning。<br />
 如需回顾 HF Jobs 及其工作流程，可以参阅第 1 单元。</p>
 <p>下面的示例使用 <strong>TRL 官方维护的 SFT 脚本</strong>启动训练任务。</p>
 <pre><code class="language-bash"><span class="c1"># Use TRL&#39;s maintained SFT script directly</span>
@@ -341,8 +341,8 @@ hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv
 <p>启动任务后，HF Jobs 会在云端执行<strong>整个训练过程</strong>。你可以直接在 Hugging Face Hub 上查看进度、日志和训练指标。</p>
 <p>任务完成后，你可以使用以下结果和配置。</p>
 <ul>
-<li><strong>微调后的模型</strong>位于指定的 <code>output_dir</code> 中。</li>
-<li>如果使用了 <code>--push_to_hub</code>，还可以<strong>通过你的 Hugging Face 帐号访问模型</strong>，进行推理或继续微调。</li>
+<li><strong>完成 Fine-Tuning 的模型</strong> 位于指定的 <code>output_dir</code> 中。</li>
+<li>如果使用了 <code>--push_to_hub</code>，还可以<strong>通过你的 Hugging Face 帐号访问模型</strong>，进行 Inference 或继续 Fine-Tuning。</li>
 <li>重新运行任务或修改任务配置，即可<strong>恢复、复现或扩展</strong>训练。</li>
 </ul>
 <p>这样可以减少管理本地资源的工作，让你专注于<strong>模型实验与评估</strong>。</p>
@@ -354,10 +354,10 @@ hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv
 <ul>
 <li><strong><a href="https://huggingface.co/docs/trl/">TRL 文档</a></strong> 提供完整的 TRL 使用参考，包括 Python API 和 CLI。</li>
 <li><strong><a href="https://huggingface.co/HuggingFaceTB/SmolVLM2-2.2B-Instruct">HuggingFaceTB/SmolVLM2-2.2B-Instruct 模型卡</a></strong> 详细介绍模型的架构、训练和用法。</li>
-<li><strong><a href="https://huggingface.co/datasets/HuggingFaceM4/ChartQA">HuggingFaceM4/ChartQA 数据集</a></strong> 可用于训练和微调 VLM。</li>
-<li><strong><a href="https://huggingface.co/">Hugging Face Hub</a></strong> 是分享微调模型和查找社区模型的平台。</li>
+<li><strong><a href="https://huggingface.co/datasets/HuggingFaceM4/ChartQA">HuggingFaceM4/ChartQA 数据集</a></strong> 可用于 VLM 训练和 Fine-Tuning。</li>
+<li><strong><a href="https://huggingface.co/">Hugging Face Hub</a></strong> 是分享完成 Fine-Tuning 的模型和查找社区模型的平台。</li>
 <li><strong><a href="https://discord.gg/huggingface">Hugging Face Discord 社区</a></strong> 提供社区交流、支持和故障排查渠道。</li>
 </ul>
 </article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit3/4.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit3/3/"><small>上一节</small>VLM Fine-Tuning</a><a href="../../unit4/1/"><small>下一节</small>即将推出！</a></nav></main>
-<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#learning-objectives">学习目标</a><a class="h3" href="#exercise-1-explore-smolvlm2-2-2b-instruct">练习 1：探索 SmolVLM2-2.2B-Instruct</a><a class="h3" href="#environment-setup">配置环境</a><a class="h3" href="#import-dependencies">导入依赖</a><a class="h3" href="#load-the-model-and-processor">加载模型和 processor</a><a class="h3" href="#explore-the-dataset">探索数据集</a><a class="h3" href="#build-a-chat-style-prompt">构造对话式 prompt</a><a class="h3" href="#run-inference">运行推理</a><a class="h2" href="#exercise-2-fine-tune-the-model-using-lora">练习 2：使用 LoRA 微调模型</a><a class="h3" href="#format-the-dataset">整理数据集格式</a><a class="h3" href="#configure-lora">配置 LoRA</a><a class="h3" href="#set-up-the-trainer">配置 Trainer</a><a class="h3" href="#train-and-save-the-model">训练并保存模型</a><a class="h2" href="#exercise-3-production-workflow-with-trl-cli">练习 3：使用 TRL CLI 运行生产训练流程</a><a class="h2" href="#exercise-4-training-with-hugging-face-jobs">练习 4：使用 Hugging Face Jobs 训练</a><a class="h2" href="#test-your-knowledge">检验学习成果</a><a class="h2" href="#resources-for-further-learning">延伸阅读</a></aside></div>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#learning-objectives">学习目标</a><a class="h3" href="#exercise-1-explore-smolvlm2-2-2b-instruct">练习 1：探索 SmolVLM2-2.2B-Instruct</a><a class="h3" href="#environment-setup">配置环境</a><a class="h3" href="#import-dependencies">导入依赖</a><a class="h3" href="#load-the-model-and-processor">加载模型和 processor</a><a class="h3" href="#explore-the-dataset">探索数据集</a><a class="h3" href="#build-a-chat-style-prompt">构造 Chat-style Prompt（对话式提示）</a><a class="h3" href="#run-inference">运行 Inference（推理）</a><a class="h2" href="#exercise-2-fine-tune-the-model-using-lora">练习 2：使用 LoRA 进行 Fine-Tuning</a><a class="h3" href="#format-the-dataset">整理数据集格式</a><a class="h3" href="#configure-lora">配置 LoRA</a><a class="h3" href="#set-up-the-trainer">配置 Trainer</a><a class="h3" href="#train-and-save-the-model">训练并保存模型</a><a class="h2" href="#exercise-3-production-workflow-with-trl-cli">练习 3：使用 TRL CLI 运行生产训练流程</a><a class="h2" href="#exercise-4-training-with-hugging-face-jobs">练习 4：使用 Hugging Face Jobs 训练</a><a class="h2" href="#test-your-knowledge">检验学习成果</a><a class="h2" href="#resources-for-further-learning">延伸阅读</a></aside></div>
 </body></html>

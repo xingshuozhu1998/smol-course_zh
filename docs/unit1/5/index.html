@@ -23,7 +23,7 @@
 <p>在 HF Jobs 上运行 TRL 时，优先使用内置脚本。它们用 <code>uv</code> 管理依赖，用 <code>hf jobs</code> 运行训练任务。</p>
 <p>本指南将介绍如何使用 TRL 的内置脚本在 Hugging Face Jobs 上训练模型。若要使用自定义脚本，可以按 <code>uv</code> 的格式声明依赖，再通过 <code>hf jobs run</code> 运行脚本。</p>
 <details>
-<summary>创建带有内联依赖的自定义训练脚本</summary>
+<summary>创建带有 inline dependencies（内联依赖）的自定义训练脚本</summary>
 <pre><code class="language-python"><span class="c1"># sft_training.py</span>
 <span class="c1"># /// script</span>
 <span class="c1"># dependencies = [</span>
@@ -76,11 +76,11 @@ hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv
 </code></pre>
 </details>
 <h2 id="hardware-selection-for-sft">为 SFT 选择硬件</h2>
-<p>根据模型大小和训练要求选择合适的硬件规格：</p>
+<p>根据模型大小和训练要求选择合适的 hardware flavor（硬件规格）：</p>
 <p><strong>适用于 SmolLM3-3B（推荐）</strong>：</p>
 <ul>
 <li><code>a10g-large</code>：24 GB GPU 显存，对大多数 SFT 任务来说成本适中</li>
-<li><code>a100-large</code>：40 GB GPU 显存，采用更大的 batch size（批大小）时训练速度最快</li>
+<li><code>a100-large</code>：40 GB GPU 显存，采用更大的 Batch Size（批大小）时训练速度最快</li>
 <li><code>l4x1</code>：24 GB GPU 显存，多 GPU 配置，用于 distributed training（分布式训练）</li>
 </ul>
 <p><strong>适用于更大的模型（70 亿参数及以上）</strong>：</p>
@@ -95,7 +95,7 @@ hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv
 </ul>
 <blockquote>
 <p><strong>提示</strong></p>
-<p>不同硬件规格的详细对比见<a href="https://huggingface.co/pricing">定价页面</a>。</p>
+<p>不同 hardware flavor 的详细对比见<a href="https://huggingface.co/pricing">定价页面</a>。</p>
 </blockquote>
 <h2 id="advanced-jobs-configuration">Jobs 高级配置</h2>
 <pre><code class="language-bash"><span class="c1"># Use TRL&#39;s maintained SFT script directly</span>
@@ -114,7 +114,7 @@ hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv
 <span class="w">    </span>--hub_model_id<span class="w"> </span>your-username/smollm3-sft<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--report_to<span class="w"> </span>trackio
 </code></pre>
-<p><strong>环境变量和 Secret（保密变量）</strong>：</p>
+<p><strong>Environment Variables（环境变量）和 Secrets（保密变量）</strong>：</p>
 <p>如果使用自定义脚本，可以用 <code>--secrets</code> 参数传入环境变量。</p>
 <pre><code class="language-bash">hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
 <span class="w">    </span>--flavor<span class="w"> </span>a10g-large<span class="w"> </span><span class="se">\</span>
@@ -181,25 +181,25 @@ hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>ca
 <p>受硬件和配置影响，1,000 步通常需要 30–90 分钟。与租用本地 GPU 或云端实例相比，使用 Jobs 的成本较低。</p>
 <p><strong>节省费用的方法</strong>：</p>
 <ul>
-<li>将较小的 batch size 与 gradient accumulation（梯度累积）配合使用，以便在较便宜的 GPU 上训练</li>
+<li>将较小的 Batch Size 与 Gradient Accumulation（梯度累积）配合使用，以便在较便宜的 GPU 上训练</li>
 <li>先用较短的训练（500 步）验证配置</li>
 <li>初步实验用 <code>l4x1</code>，正式训练时再换用更快的 GPU</li>
 <li>设置合适的超时限制，避免产生意外费用</li>
 </ul>
 <h2 id="troubleshooting-common-issues">排查常见问题</h2>
-<p><strong>内存不足错误</strong>：</p>
+<p><strong>Out of Memory（内存不足）错误</strong>：</p>
 <ul>
 <li>降低 <code>per_device_train_batch_size</code></li>
 <li>启用 gradient checkpointing（梯度检查点）</li>
 <li>使用更小的 <code>max_length</code></li>
 </ul>
-<p><strong>超时问题</strong>：</p>
+<p><strong>Timeout（超时）问题</strong>：</p>
 <ul>
 <li>增大超时参数</li>
 <li>减少训练步数或使用性能更强的硬件</li>
-<li>优化数据加载和预处理</li>
+<li>优化 data loading（数据加载）和 preprocessing（预处理）</li>
 </ul>
-<p><strong>身份验证错误</strong>：</p>
+<p><strong>Authentication（身份验证）错误</strong>：</p>
 <ul>
 <li>确认已将 HF_TOKEN 正确配置为 secret</li>
 <li>核实 Hugging Face 账户已订阅所需方案</li>
