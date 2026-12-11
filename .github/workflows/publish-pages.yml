@@ -24,14 +24,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       # docs 是已经生成的阅读站。上游 leaderboard 子模块缺少地址，课程发布无需检出它。
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: docs
           submodules: false
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: docs
       - name: 发布阅读站
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
