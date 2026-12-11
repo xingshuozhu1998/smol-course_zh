@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用 Hugging Face Jobs 训练 · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/5/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/5">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/" aria-current="page">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="training-with-hugging-face-jobs">使用 Hugging Face Jobs 训练</h1>
+<p><strong>Hugging Face Jobs</strong> 提供全托管的云端训练设施，省去本地搭建 GPU、管理依赖和配置环境的工作。SFT 可能需要较多资源和时间，这项服务尤其适合此类训练。</p>
+<h2 id="why-use-jobs-for-sft-training">为什么用 Jobs 运行 SFT？</h2>
+<ul>
+<li><strong>可扩展的基础设施</strong>：无需购买硬件即可使用 A100、L4 等高端 GPU</li>
+<li><strong>免配置</strong>：无需管理 CUDA 驱动、Docker container（容器）或环境配置</li>
+<li><strong>按需计费</strong>：只为实际使用的算力时间付费，任务完成后自动关闭</li>
+<li><strong>集成的工作流程</strong>：直接与 Hugging Face Hub 集成，用于存储和分享模型</li>
+<li><strong>监控</strong>：可在 Hub 界面查看内置的日志和进度跟踪</li>
+</ul>
+<h2 id="requirements">使用条件</h2>
+<p>使用 Hugging Face Jobs，你需要：</p>
+<ul>
+<li>一个 Hugging Face <strong>Pro、Team 或 Enterprise</strong> 方案，可在<a href="https://huggingface.co/pricing">这里</a>订阅</li>
+<li>通过 <code>hf auth login</code> 登录</li>
+</ul>
+<h2 id="running-sft-with-jobs-two-approaches">使用 Jobs 运行 SFT 的两种方式</h2>
+<p>在 HF Jobs 上运行 TRL 时，优先使用内置脚本。它们用 <code>uv</code> 管理依赖，用 <code>hf jobs</code> 运行训练任务。</p>
+<p>本指南将介绍如何使用 TRL 的内置脚本在 Hugging Face Jobs 上训练模型。若要使用自定义脚本，可以按 <code>uv</code> 的格式声明依赖，再通过 <code>hf jobs run</code> 运行脚本。</p>
+<details>
+<summary>创建带有内联依赖的自定义训练脚本</summary>
+<pre><code class="language-python"><span class="c1"># sft_training.py</span>
+<span class="c1"># /// script</span>
+<span class="c1"># dependencies = [</span>
+<span class="c1">#     &quot;trl[sft]&gt;=0.7.0&quot;,</span>
+<span class="c1">#     &quot;transformers&gt;=4.36.0&quot;, </span>
+<span class="c1">#     &quot;datasets&gt;=2.14.0&quot;,</span>
+<span class="c1">#     &quot;accelerate&gt;=0.24.0&quot;,</span>
+<span class="c1">#     &quot;peft&gt;=0.7.0&quot;</span>
+<span class="c1"># ]</span>
+<span class="c1"># ///</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span><span class="p">,</span> <span class="n">SFTConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="c1"># Load model and tokenizer</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span><span class="p">)</span>
+
+<span class="c1"># Load dataset</span>
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/smoltalk2&quot;</span><span class="p">,</span> <span class="s2">&quot;SFT&quot;</span><span class="p">)</span>
+
+<span class="c1"># Configure training</span>
+<span class="n">config</span> <span class="o">=</span> <span class="n">SFTConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./smollm3-jobs-sft&quot;</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-5</span><span class="p">,</span>
+    <span class="n">max_steps</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+    <span class="n">logging_steps</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+    <span class="n">save_steps</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+    <span class="n">push_to_hub</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">hub_model_id</span><span class="o">=</span><span class="s2">&quot;your-username/smollm3-jobs-sft&quot;</span>
+<span class="p">)</span>
+
+<span class="c1"># Train</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;smoltalk_everyday_convs_reasoning_Qwen3_32B_think&quot;</span><span class="p">],</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre>
+<p>然后通过 Jobs CLI 运行：</p>
+<pre><code class="language-bash"><span class="c1"># Run the UV script on Jobs</span>
+hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--flavor<span class="w"> </span>a10g-large<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--timeout<span class="w"> </span>2h<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--secrets<span class="w"> </span>HF_TOKEN<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>sft_training.py
+</code></pre>
+</details>
+<h2 id="hardware-selection-for-sft">为 SFT 选择硬件</h2>
+<p>根据模型大小和训练要求选择合适的硬件规格：</p>
+<p><strong>适用于 SmolLM3-3B（推荐）</strong>：</p>
+<ul>
+<li><code>a10g-large</code>：24 GB GPU 显存，对大多数 SFT 任务来说成本适中</li>
+<li><code>a100-large</code>：40 GB GPU 显存，采用更大的 batch size（批大小）时训练速度最快</li>
+<li><code>l4x1</code>：24 GB GPU 显存，多 GPU 配置，用于 distributed training（分布式训练）</li>
+</ul>
+<p><strong>适用于更大的模型（70 亿参数及以上）</strong>：</p>
+<ul>
+<li><code>a100-large</code>：70 亿参数及以上的模型需要此规格</li>
+<li><code>l4x4</code>：多 GPU 配置，用于 distributed training</li>
+</ul>
+<p><strong>预算有限时的选项</strong>：</p>
+<ul>
+<li><code>t4-small</code>：16 GB GPU 显存，速度较慢，适合低成本实验</li>
+<li><code>l4x1</code>：24 GB GPU 显存，兼顾成本和性能</li>
+</ul>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>不同硬件规格的详细对比见<a href="https://huggingface.co/pricing">定价页面</a>。</p>
+</blockquote>
+<h2 id="advanced-jobs-configuration">Jobs 高级配置</h2>
+<pre><code class="language-bash"><span class="c1"># Use TRL&#39;s maintained SFT script directly</span>
+hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--flavor<span class="w"> </span>a10g-large<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--timeout<span class="w"> </span>2h<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--secrets<span class="w"> </span>HF_TOKEN<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="s2">&quot;https://raw.githubusercontent.com/huggingface/trl/main/trl/scripts/sft.py&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--model_name_or_path<span class="w"> </span>HuggingFaceTB/SmolLM3-3B-Base<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--dataset_name<span class="w"> </span>HuggingFaceTB/smoltalk2_everyday_convs_think<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--learning_rate<span class="w"> </span>5e-5<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--per_device_train_batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_steps<span class="w"> </span><span class="m">1000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output_dir<span class="w"> </span>smollm3-sft-jobs<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--push_to_hub<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--hub_model_id<span class="w"> </span>your-username/smollm3-sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--report_to<span class="w"> </span>trackio
+</code></pre>
+<p><strong>环境变量和 Secret（保密变量）</strong>：</p>
+<p>如果使用自定义脚本，可以用 <code>--secrets</code> 参数传入环境变量。</p>
+<pre><code class="language-bash">hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--flavor<span class="w"> </span>a10g-large<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--timeout<span class="w"> </span>3h<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--secrets<span class="w"> </span><span class="nv">HF_TOKEN</span><span class="o">=</span>your_token<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--secrets<span class="w"> </span><span class="nv">WANDB_API_KEY</span><span class="o">=</span>your_wandb_key<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--env<span class="w"> </span><span class="nv">WANDB_PROJECT</span><span class="o">=</span>smollm3-sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--env<span class="w"> </span><span class="nv">CUDA_VISIBLE_DEVICES</span><span class="o">=</span><span class="m">0</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>my_sft_training.py
+</code></pre>
+<h2 id="monitoring-your-training-job">监控训练任务</h2>
+<p>可以用 <code>hf jobs</code> 命令检查训练任务，也可以打开 Hub 上的 <a href="https://huggingface.co/settings/jobs">Job Settings</a>。</p>
+<p><strong>查看任务状态</strong>：</p>
+<pre><code class="language-bash"><span class="c1"># List all jobs</span>
+hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>ps<span class="w"> </span>-a
+
+<span class="c1"># Get detailed job information  </span>
+hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>inspect<span class="w"> </span>&lt;job_id&gt;
+
+<span class="c1"># Stream job logs in real-time</span>
+hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>logs<span class="w"> </span>&lt;job_id&gt;<span class="w"> </span>--follow
+
+<span class="c1"># Cancel a running job if needed</span>
+hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>cancel<span class="w"> </span>&lt;job_id&gt;
+</code></pre>
+<h2 id="lora-peft-on-jobs-optional">在 Jobs 上使用 LoRA / PEFT（可选）</h2>
+<p>使用 TRL 维护的 SFT 脚本时，传入 PEFT 参数即可启用 LoRA。具体参数和默认值见脚本：<code>https://github.com/huggingface/trl/blob/main/trl/scripts/sft.py</code>。</p>
+<pre><code class="language-bash">hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--flavor<span class="w"> </span>a10g-large<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--timeout<span class="w"> </span>2h<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--secrets<span class="w"> </span>HF_TOKEN<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="s2">&quot;https://raw.githubusercontent.com/huggingface/trl/main/trl/scripts/sft.py&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--model_name_or_path<span class="w"> </span>HuggingFaceTB/SmolLM3-3B-Base<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--dataset_name<span class="w"> </span>HuggingFaceTB/smoltalk2_everyday_convs_think<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--output_dir<span class="w"> </span>smollm3-lora-sft-jobs<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--per_device_train_batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--learning_rate<span class="w"> </span>5e-5<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--max_steps<span class="w"> </span><span class="m">1000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--report_to<span class="w"> </span>trackio<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--push_to_hub<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--hub_model_id<span class="w"> </span>your-username/smollm3-lora-sft<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--use_peft<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--lora_r<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--lora_alpha<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--lora_dropout<span class="w"> </span><span class="m">0</span>.05<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>--lora_target_modules<span class="w"> </span>all-linear
+</code></pre>
+<p>注意事项：</p>
+<ul>
+<li>运行前核对 TRL SFT 脚本中的参数名称：<code>https://github.com/huggingface/trl/blob/main/trl/scripts/sft.py</code>。</li>
+<li>LoRA 训练出体积较小的 adapter。可以单独保存，也可以在部署前合并。</li>
+</ul>
+<h2 id="monitoring-with-trackio">使用 Trackio 监控</h2>
+<p>可以使用 Trackio 监控训练任务。</p>
+<!-- TODO: Add Trackio monitoring link -->
+<p><img src="https://github.com/user-attachments/assets/f3eac49e-d8ee-4fc0-b1ca-aedfc6d6fae1" alt="使用 Trackio 监控" /></p>
+<h2 id="cost-estimation">估算费用</h2>
+<p>SmolLM3-3B 进行 SFT（1,000 步）的大致费用：</p>
+<ul>
+<li>l4x1：约 3–4 美元/小时（24 GB GPU 显存）</li>
+<li>a10g-large：约 4–6 美元/小时（24 GB GPU 显存）</li>
+<li>a100-large：约 8–12 美元/小时（40 GB GPU 显存）</li>
+</ul>
+<p>受硬件和配置影响，1,000 步通常需要 30–90 分钟。与租用本地 GPU 或云端实例相比，使用 Jobs 的成本较低。</p>
+<p><strong>节省费用的方法</strong>：</p>
+<ul>
+<li>将较小的 batch size 与 gradient accumulation（梯度累积）配合使用，以便在较便宜的 GPU 上训练</li>
+<li>先用较短的训练（500 步）验证配置</li>
+<li>初步实验用 <code>l4x1</code>，正式训练时再换用更快的 GPU</li>
+<li>设置合适的超时限制，避免产生意外费用</li>
+</ul>
+<h2 id="troubleshooting-common-issues">排查常见问题</h2>
+<p><strong>内存不足错误</strong>：</p>
+<ul>
+<li>降低 <code>per_device_train_batch_size</code></li>
+<li>启用 gradient checkpointing（梯度检查点）</li>
+<li>使用更小的 <code>max_length</code></li>
+</ul>
+<p><strong>超时问题</strong>：</p>
+<ul>
+<li>增大超时参数</li>
+<li>减少训练步数或使用性能更强的硬件</li>
+<li>优化数据加载和预处理</li>
+</ul>
+<p><strong>身份验证错误</strong>：</p>
+<ul>
+<li>确认已将 HF_TOKEN 正确配置为 secret</li>
+<li>核实 Hugging Face 账户已订阅所需方案</li>
+<li>检查 token 是否有上传模型的权限</li>
+</ul>
+<h2 id="resources-and-further-reading">参考资料与延伸阅读</h2>
+<ul>
+<li><a href="https://huggingface.co/docs/huggingface_hub/guides/jobs">Hugging Face Jobs 文档</a>：完整的 Jobs 指南</li>
+<li><a href="https://huggingface.co/docs/trl/main/en/jobs_training">TRL Jobs 训练指南</a>：使用 TRL 的 Jobs 示例</li>
+<li><a href="https://huggingface.co/pricing">Jobs 定价</a>：各硬件规格的当前价格</li>
+<li><a href="https://huggingface.co/docs/huggingface_hub/guides/cli#hf-jobs">Jobs CLI 参考</a>：命令行接口详情</li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/5.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/4/"><small>上一节</small>动手练习</a><a href="../../unit1/6/"><small>下一节</small>提交期末项目</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#why-use-jobs-for-sft-training">为什么用 Jobs 运行 SFT？</a><a class="h2" href="#requirements">使用条件</a><a class="h2" href="#running-sft-with-jobs-two-approaches">使用 Jobs 运行 SFT 的两种方式</a><a class="h2" href="#hardware-selection-for-sft">为 SFT 选择硬件</a><a class="h2" href="#advanced-jobs-configuration">Jobs 高级配置</a><a class="h2" href="#monitoring-your-training-job">监控训练任务</a><a class="h2" href="#lora-peft-on-jobs-optional">在 Jobs 上使用 LoRA / PEFT（可选）</a><a class="h2" href="#monitoring-with-trackio">使用 Trackio 监控</a><a class="h2" href="#cost-estimation">估算费用</a><a class="h2" href="#troubleshooting-common-issues">排查常见问题</a><a class="h2" href="#resources-and-further-reading">参考资料与延伸阅读</a></aside></div>
+</body></html>

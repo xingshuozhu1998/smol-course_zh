@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>微调 VLM · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit3/3/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit3/3">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details open><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/" aria-current="page">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">3. Vision Language Models</div><article><h1 id="fine-tuning-vlms">微调 VLM</h1>
+<p>第 1 单元介绍了如何对 LLM 进行 <a href="../../unit1/3/">Supervised Fine-Tuning（监督微调）</a>，以及如何使用 TRL 提高<a href="../../unit1/3a/">微调效率</a>。本节将这些方法用于 <strong>Vision Language Model（VLM，视觉语言模型）</strong>，重点关注训练效率和模型在特定任务上的表现。</p>
+<h2 id="key-efficiency-techniques">提高训练效率的方法</h2>
+<p>微调 VLM 时，显存和算力很快就可能成为瓶颈。可以采用以下方法。</p>
+<h3 id="quantization">Quantization（量化）</h3>
+<p>Quantization（量化）通过降低模型权重和 activation（激活值）的精度来减少显存占用，并加快计算。</p>
+<ul>
+<li><strong>bfloat16 / float16</strong> 能将显存需求减半，同时维持准确率。</li>
+<li><strong>8-bit / 4-bit Quantization（8 位或 4 位量化）</strong> 能进一步降低显存占用，模型性能会略受影响。</li>
+</ul>
+<blockquote>
+<p>⚠️ 图像特征会增加显存需求，因此 Quantization 对 VLM 尤其重要。</p>
+</blockquote>
+<h3 id="peft-lora">PEFT 与 LoRA</h3>
+<p>Low-Rank Adaptation（LoRA，低秩适配）冻结基础模型的权重，仅训练<strong>紧凑的低秩分解矩阵</strong>，大幅减少可训练参数的数量。通过 <strong>PEFT（参数高效微调）</strong> 使用 LoRA，可以将微调所需的<strong>可训练参数量从数十亿降至数百万</strong>，使有限的硬件也能微调大型 VLM。</p>
+<h3 id="batch-size-optimization">优化 Batch Size</h3>
+<p>以下做法可以减少训练所需的显存。</p>
+<ul>
+<li><strong>Gradient Accumulation（梯度累积）</strong> 通过在多个步骤间累积梯度来维持有效 Batch Size（批次大小）。</li>
+<li><strong>Gradient Checkpointing（梯度检查点）</strong> 通过重新计算中间 activation 来节省显存。</li>
+<li>从较大的 Batch Size 开始。如果出现 OOM（Out of Memory，内存不足）错误，再减小 Batch Size。也可以结合 LoRA 和 Quantization 来获得更好的效果。</li>
+</ul>
+<h2 id="supervised-fine-tuning-sft">Supervised Fine-Tuning（SFT）</h2>
+<p>SFT 使用带标注的图像和文本对，让预训练 VLM 适应<strong>特定任务</strong>，例如以下几种。</p>
+<ul>
+<li>Visual Question Answering（VQA，视觉问答）</li>
+<li>Image Captioning（图像描述生成）</li>
+<li>解读图表或示意图</li>
+</ul>
+<h3 id="when-to-use-sft">何时使用 SFT</h3>
+<ul>
+<li>让 VLM 适应基础模型表现欠佳的领域。</li>
+<li>学习特定领域的词汇或视觉模式。</li>
+</ul>
+<p><strong>局限</strong></p>
+<ul>
+<li>需要<strong>高质量的标注数据集</strong>。</li>
+<li><strong>计算开销</strong>可能较大。</li>
+<li>微调范围太窄可能导致 <strong>Overfitting（过拟合）</strong>。</li>
+</ul>
+<h3 id="usage-example">使用示例</h3>
+<p><a href="https://huggingface.co/docs/trl/en/sft_trainer"><code>SFTTrainer</code></a> 支持直接训练 VLM。<br />
+数据集需要额外包含一列 <code>images</code>，用来存放视觉输入。详见<a href="https://huggingface.co/docs/trl/dataset_formats#vision-dataset">数据集格式文档</a>。</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span>
+
+<span class="n">training_args</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+   <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./fine_tuned_model&quot;</span><span class="p">,</span>
+   <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+   <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+   <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-5</span><span class="p">,</span>
+   <span class="n">save_steps</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+   <span class="n">bf16</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+   <span class="n">gradient_checkpointing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+   <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+   <span class="n">logging_steps</span><span class="o">=</span><span class="mi">50</span>
+<span class="p">)</span>
+</code></pre>
+<p>⚠️ <strong>请务必</strong>将 <code>max_length=None</code> 写入 <a href="https://huggingface.co/docs/trl/en/sft_trainer#trl.SFTConfig"><code>SFTConfig</code></a>。<br />
+否则，训练时的截断操作可能移除图像 token。</p>
+<pre><code class="language-python"><span class="n">SFTConfig</span><span class="p">(</span><span class="n">max_length</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+</code></pre>
+<h3 id="practical-steps">操作步骤</h3>
+<ol>
+<li>
+<p><strong>准备数据</strong></p>
+<ul>
+<li>使用成对的图像和文本，例如 <code>HuggingFaceM4/ChartQA</code>。</li>
+</ul>
+</li>
+<li>
+<p><strong>设置模型</strong></p>
+<ul>
+<li>加载预训练 VLM，例如 <code>HuggingFaceTB/SmolVLM2-2.2B-Instruct</code>。</li>
+<li>初始化 processor（处理器），用于准备文本和图像输入。</li>
+</ul>
+</li>
+<li>
+<p><strong>执行微调</strong></p>
+<ul>
+<li>将数据整理为<strong>对话消息</strong>（<code>system</code>、<code>user</code>、<code>assistant</code>）。</li>
+<li>配置 optimizer（优化器）、Batch Size 和 Gradient Accumulation。</li>
+<li>使用 <strong>Quantization</strong> 和 <strong>LoRA</strong> 降低训练所需的显存。</li>
+</ul>
+</li>
+</ol>
+<h2 id="preference-optimization-dpo">Preference Optimization（DPO）</h2>
+<p><strong>Direct Preference Optimization（DPO，直接偏好优化）</strong> 让 VLM 学习<strong>人类偏好</strong>。它依据人类对回答的比较来优化模型，即使任务没有一套需要严格遵循的指令。</p>
+<ul>
+<li>适用于创意任务、主观判断或选择题。</li>
+<li>即使答案没有严格意义上的对错，模型也可以学会选择<strong>更符合人类偏好的回答</strong>。</li>
+</ul>
+<p><strong>局限</strong></p>
+<ul>
+<li>需要<strong>高质量、带偏好标注的数据集</strong>。</li>
+<li>训练时需要采用 <strong>Pairwise Preference Sampling（成对偏好采样）</strong>，并仔细管理资源。</li>
+</ul>
+<h3 id="usage-example-2">使用示例</h3>
+<ul>
+<li><strong>数据集</strong>。每条样本包含一个 prompt（提示，由图像和问题组成）和<strong>两个候选回答</strong>，如下所示。</li>
+</ul>
+<pre><code class="language-text">Question: How many families?
+Rejected: The image does not provide information about families.
+Chosen: The image shows a Union Organization table setup with 18,000 families.
+</code></pre>
+<ul>
+<li><strong>设置模型</strong>。加载预训练 VLM，接入 TRL 的 DPO 训练流程，并准备 processor。</li>
+<li><strong>训练流程</strong>
+<ul>
+<li>将数据集整理为对话消息。</li>
+<li>使用<strong>基于偏好的 loss function（损失函数）</strong>。</li>
+<li>使用 Gradient Accumulation、Gradient Checkpointing、LoRA 和 Quantization 提高效率。</li>
+</ul>
+</li>
+</ul>
+<h3 id="sft-vs-dpo-comparison">比较 SFT 和 DPO</h3>
+<table>
+<thead>
+<tr>
+<th>比较项</th>
+<th>SFT</th>
+<th>DPO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入</td>
+<td>带标注的图像和文本</td>
+<td>图像、文本和按偏好排序的回答</td>
+</tr>
+<tr>
+<td>损失</td>
+<td>标准监督损失</td>
+<td>基于偏好的损失</td>
+</tr>
+<tr>
+<td>目标</td>
+<td>适应特定任务</td>
+<td>让输出符合人类偏好</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>针对特定领域进行调整</td>
+<td>创意、主观判断或选择题任务</td>
+</tr>
+</tbody>
+</table>
+<h3 id="practical-tips">实践提示</h3>
+<ul>
+<li>先用<strong>数据集的一小部分</strong>做测试，再进行完整训练。</li>
+<li>结合 <strong>Gradient Checkpointing、LoRA 和 Quantization</strong> 降低显存占用。</li>
+<li>留意 <strong>Checkpoint（训练检查点）的保存频率</strong>，平衡存储开销和训练中断后的恢复需求。</li>
+<li>用一小组样本进行验证，<strong>避免 Overfitting</strong>。</li>
+</ul>
+<h3 id="next-steps">微调后的评估</h3>
+<p>微调后，可以采用<a href="../../unit2/1/">第 2 单元</a>介绍的方法，使用 Benchmark（基准测试）和自定义测试集评估 VLM 在<strong>多模态任务</strong>上的表现。</p>
+<h2 id="fine-tuning-a-vlm-in-hf-jobs-using-trl">通过 <code>hf jobs</code> 使用 TRL 微调 VLM</h2>
+<p>如<a href="../../unit1/5/">前面的单元</a>所述，<a href="https://huggingface.co/docs/huggingface_hub/guides/jobs">Hugging Face Jobs</a> 简化了 VLM 的微调流程。只需少量配置，就能在 Hugging Face 的基础设施上直接运行 <strong>SFT</strong> 或 <strong>DPO</strong>，并调整前面讨论过的训练参数。</p>
+<h3 id="quick-example">快速示例</h3>
+<pre><code class="language-bash">hf<span class="w"> </span><span class="nb">jobs</span><span class="w"> </span>uv<span class="w"> </span>run<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>--flavor<span class="w"> </span>a100-large<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>--secrets<span class="w"> </span>HF_TOKEN<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>--timeout<span class="w"> </span>2h<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span><span class="s2">&quot;https://raw.githubusercontent.com/huggingface/trl/main/trl/scripts/sft.py&quot;</span><span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>--model_name_or_path<span class="w"> </span>HuggingFaceTB/SmolVLM2-2.2B-Instruct<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>--dataset_name<span class="w"> </span>HuggingFaceM4/ChartQA<span class="w"> </span><span class="se">\</span>
+<span class="w">   </span>--report_to<span class="w"> </span>trackio
+</code></pre>
+<ul>
+<li><code>--flavor a100-large</code> 指定训练使用的 GPU 类型。</li>
+<li><code>--secrets HF_TOKEN</code> 提供你的 Hugging Face 访问令牌。</li>
+</ul>
+<p>该脚本会自动设置 processor、整理数据格式并训练模型。任务结束后，即可下载微调后的 VLM，用于下游任务。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>微调大型 VLM 时，可以结合 <strong>LoRA adapter（适配器）</strong>、<strong>Gradient Accumulation</strong> 和 <strong>Quantization</strong>。这些方法有助于在保持模型性能的同时降低显存占用。</p>
+</blockquote>
+<h2 id="resources">参考资料</h2>
+<ul>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_trl">使用 Hugging Face 生态中的 TRL 微调 Vision Language Model（Qwen2-VL-7B）</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_smol_vlm_sft_trl">在消费级 GPU 上使用 TRL 微调 SmolVLM</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_dpo_smolvlm_instruct">在消费级 GPU 上使用 TRL 通过 DPO 微调 SmolVLM</a></li>
+<li><a href="https://huggingface.co/blog/dpo_vlm">使用 TRL 对 Vision Language Model 进行 Preference Optimization</a></li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit3/3.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit3/2/"><small>上一节</small>使用预训练 VLM</a><a href="../../unit3/4/"><small>下一节</small>VLM Fine-Tuning 动手练习</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#key-efficiency-techniques">提高训练效率的方法</a><a class="h3" href="#quantization">Quantization（量化）</a><a class="h3" href="#peft-lora">PEFT 与 LoRA</a><a class="h3" href="#batch-size-optimization">优化 Batch Size</a><a class="h2" href="#supervised-fine-tuning-sft">Supervised Fine-Tuning（SFT）</a><a class="h3" href="#when-to-use-sft">何时使用 SFT</a><a class="h3" href="#usage-example">使用示例</a><a class="h3" href="#practical-steps">操作步骤</a><a class="h2" href="#preference-optimization-dpo">Preference Optimization（DPO）</a><a class="h3" href="#usage-example-2">使用示例</a><a class="h3" href="#sft-vs-dpo-comparison">比较 SFT 和 DPO</a><a class="h3" href="#practical-tips">实践提示</a><a class="h3" href="#next-steps">微调后的评估</a><a class="h2" href="#fine-tuning-a-vlm-in-hf-jobs-using-trl">通过 hf jobs 使用 TRL 微调 VLM</a><a class="h3" href="#quick-example">快速示例</a><a class="h2" href="#resources">参考资料</a></aside></div>
+</body></html>

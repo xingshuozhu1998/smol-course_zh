@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Direct Preference Optimization (DPO) · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit2/2/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit2/2">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details open><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/" aria-current="page">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">2. Preference Alignment</div><article><h1 id="direct-preference-optimization-dpo">Direct Preference Optimization (DPO)</h1>
+<p>Direct Preference Optimization（DPO，直接偏好优化）为 Preference Alignment（偏好对齐）提供了比 Reinforcement Learning from Human Feedback（RLHF，基于人类反馈的强化学习）更简单、更稳定的方法。DPO 直接利用人类偏好数据优化语言模型，省去了单独训练 reward model（奖励模型）和运行复杂强化学习算法的步骤。</p>
+<h2 id="understanding-dpo">理解 DPO</h2>
+<p><img src="https://github.com/huggingface/trl/assets/49240599/9150fac6-3d88-4ca2-8ec6-2a6f3473216d" alt="dpo diagram" /></p>
+<p>传统的 RLHF 方法需要多个组件和训练阶段。如图所示，主要步骤如下。</p>
+<ul>
+<li>训练 reward model，根据受偏好和被拒绝的回答预测人类偏好。</li>
+<li>使用 PPO（Proximal Policy Optimization，近端策略优化）等强化学习算法，根据 reward model 给出的奖励优化 policy（策略，即模型生成回答的方式）。</li>
+</ul>
+<p>DPO 跳过 reward model，用 binary cross-entropy loss（二元交叉熵损失）直接优化语言模型，大幅简化了流程。</p>
+<ul>
+<li>首先，用 Supervised Fine-Tuning（SFT，监督微调）教会模型遵循指令。</li>
+<li>然后，用 DPO 直接根据偏好数据优化语言模型。</li>
+</ul>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>DPO 的效果已在实际应用中得到验证。Meta 的 Llama 系列和许多其他先进的语言模型都用过 DPO。</p>
+</blockquote>
+<h2 id="how-dpo-works">DPO 的工作原理</h2>
+<p>DPO 将偏好对齐转化为分类问题。给定一个 prompt（提示词）及其两个回答，其中一个受偏好，另一个被拒绝。DPO 训练会提高前一个回答出现的概率，同时降低后一个回答出现的概率。</p>
+<h3 id="training-process">训练过程</h3>
+<p>DPO 首先需要用 Supervised Fine-Tuning（SFT）使模型适应目标领域。模型在标准的指令遵循数据集上训练，为后续学习偏好打下基础。这个阶段让模型学会完成基本任务，同时保留通用能力。</p>
+<p>接下来是 preference learning（偏好学习）。训练数据中每组输出包含一个受偏好的回答和一个被拒绝的回答。这些偏好对帮助模型判断哪些回答更符合人的价值观和期望。</p>
+<p>DPO 的核心创新是直接优化。它通过 binary cross-entropy loss 根据偏好数据直接更新模型权重，省去独立的 reward model。这样可以提高训练的稳定性和效率，同时获得与传统 RLHF 相当甚至更好的结果。</p>
+<h3 id="the-dpo-loss-function">DPO 损失函数</h3>
+<p>DPO 的损失函数体现了直接优化的思路。该函数使用偏好数据直接优化 policy（这里指语言模型）。</p>
+<div class="formula">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>L</mi><mrow><mi>D</mi><mi>P</mi><mi>O</mi></mrow></msub><mo>&#x0003D;</mo><mo>&#x02212;</mo><msub><mi>&#x1D53C;</mi><mrow><mo stretchy="false">&#x00028;</mo><mi>&#x003C0;</mi><mo>&#x0002C;</mo><mi>r</mi><mo stretchy="false">&#x00029;</mo><mi>&#x0007E;</mi><mi>D</mi></mrow></msub><mrow><mo stretchy="true" fence="true" form="prefix">[</mo><mi>log</mi><mi>&#x003C3;</mi><mrow><mo stretchy="true" fence="true" form="prefix">&#x00028;</mo><mi>&#x003B2;</mi><mi>log</mi><mfrac><mrow><msub><mi>&#x003C0;</mi><mi>&#x003B8;</mi></msub><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>w</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow><mrow><msub><mi>&#x003C0;</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>w</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow></mfrac><mo>&#x02212;</mo><mi>&#x003B2;</mi><mi>log</mi><mfrac><mrow><msub><mi>&#x003C0;</mi><mi>&#x003B8;</mi></msub><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>l</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow><mrow><msub><mi>&#x003C0;</mi><mrow><mi>r</mi><mi>e</mi><mi>f</mi></mrow></msub><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>l</mi></msub><mo stretchy="false">&#x0007C;</mo><mi>x</mi><mo stretchy="false">&#x00029;</mo></mrow></mfrac><mo stretchy="true" fence="true" form="postfix">&#x00029;</mo></mrow><mo stretchy="true" fence="true" form="postfix">]</mo></mrow></mrow></math>
+</div>
+<p>公式中的符号含义如下。</p>
+<ul>
+<li><code>π_θ</code> 是正在训练的模型</li>
+<li><code>π_ref</code> 是 reference model（参考模型，通常为 SFT 模型）</li>
+<li><code>y_w</code> 是受偏好的回答（胜出）</li>
+<li><code>y_l</code> 是被拒绝的回答（落选）</li>
+<li><code>β</code> 是控制优化强度的温度参数</li>
+<li><code>σ</code> 是 sigmoid 函数（将实数映射到 0 与 1 之间）</li>
+</ul>
+<h2 id="dpo-dataset-format">DPO 数据集格式</h2>
+<p>DPO 训练需要使用偏好数据集，每条样本包含以下字段。</p>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>说明</th>
+<th>示例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>prompt</code></td>
+<td>输入的 prompt 或问题</td>
+<td>“用简单的话解释量子计算”</td>
+</tr>
+<tr>
+<td><code>chosen</code></td>
+<td>受偏好的回答</td>
+<td>“量子计算利用量子力学原理……”</td>
+</tr>
+<tr>
+<td><code>rejected</code></td>
+<td>较不受偏好的回答</td>
+<td>“量子计算非常复杂，很难理解……”</td>
+</tr>
+</tbody>
+</table>
+<p>数据集还可以包含其他字段来提高训练质量。例如，system prompt（系统提示词）可以为模型的行为提供指令，带有偏好标注的多轮对话可以覆盖更复杂的交互，metadata（元数据）可以补充偏好强度或标注者一致性等信息。</p>
+<p>下面是一个 DPO 数据集示例。</p>
+<iframe
+  src="https://huggingface.co/datasets/trl-lib/ultrafeedback_binarized/embed/viewer/default/train?row=0"
+  frameborder="0"
+  width="100%"
+  height="560px"
+></iframe>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>高质量的偏好数据集是 DPO 训练成功的关键。偏好标注应清晰、一致，并符合你的目标用途。可以参考 <a href="https://huggingface.co/collections/argilla/preference-datasets-for-dpo-656f0ce6a00ad2dc33069478">Hugging Face 偏好数据集合集</a>中的示例。</p>
+</blockquote>
+<h2 id="implementation-with-trl">使用 TRL 实现 DPO</h2>
+<p><a href="https://huggingface.co/docs/trl">TRL（Transformers Reinforcement Learning）</a>库简化了 DPO 的实现。下面是一个示例。</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">DPOConfig</span><span class="p">,</span> <span class="n">DPOTrainer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="c1"># Load model and tokenizer</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span><span class="p">)</span>
+
+<span class="c1"># Configure DPO training</span>
+<span class="n">training_args</span> <span class="o">=</span> <span class="n">DPOConfig</span><span class="p">(</span>
+    <span class="n">beta</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>                    <span class="c1"># Temperature parameter</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-7</span><span class="p">,</span>          <span class="c1"># Lower LR for stability</span>
+    <span class="n">max_prompt_length</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>       <span class="c1"># Maximum prompt length</span>
+    <span class="n">max_length</span><span class="o">=</span><span class="mi">1024</span><span class="p">,</span>             <span class="c1"># Maximum total length</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Initialize trainer</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">DPOTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">training_args</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">preference_dataset</span><span class="p">,</span>
+    <span class="n">processing_class</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Train the model</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre>
+<h2 id="expected-dataset-type">支持的数据集类型</h2>
+<p>DPO 需要使用 <a href="https://huggingface.co/docs/trl/en/dataset_formats#preference">preference dataset（偏好数据集）</a>。<code>DPOTrainer</code> 同时支持 <a href="https://huggingface.co/docs/trl/en/dataset_formats#conversational">conversational（对话式）</a>和 <a href="https://huggingface.co/docs/trl/en/dataset_formats#standard">standard（标准）</a>数据集格式。如果提供对话式数据集，训练器会自动应用 chat template（对话模板）。</p>
+<p><code>DPOTrainer</code> 同时支持 explicit prompt（显式提示词）和 implicit prompt（隐式提示词）。建议显式提供提示词。如果数据集使用隐式提示词，训练器会自动从 <code>&quot;chosen&quot;</code> 和 <code>&quot;rejected&quot;</code> 两列提取提示词。详见 <a href="https://huggingface.co/docs/trl/en/dataset_formats#preference">preference 数据集格式</a>一节。</p>
+<table>
+<thead>
+<tr>
+<th>参数</th>
+<th>说明</th>
+<th>建议</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Beta (β)</strong></td>
+<td>控制偏好优化的强度</td>
+<td><strong>范围</strong>为 0.1 到 0.5<br><strong>较低的值</strong>使优化更保守，模型更接近 reference model<br><strong>较高的值</strong>增强偏好对齐，但可能导致过拟合</td>
+</tr>
+<tr>
+<td><strong>Learning Rate（学习率）</strong></td>
+<td>DPO 训练的学习率</td>
+<td><strong>建议</strong>远低于标准微调的学习率（5e-7 到 5e-6）<br><strong>原因</strong>是为了防止 catastrophic forgetting（灾难性遗忘，即模型训练后丧失已有能力）并保持稳定<br><strong>调整</strong>时，如训练变得不稳定，可进一步降低学习率</td>
+</tr>
+<tr>
+<td><strong>数据集规模和质量</strong></td>
+<td>对偏好数据集的要求</td>
+<td><strong>最低规模</strong>为领域专用任务准备约 1,000 组高质量偏好对<br><strong>建议规模</strong>为 10,000 组以上，以实现稳健的对齐<br><strong>质量优先</strong>，少量高质量偏好对优于大量低质量偏好对</td>
+</tr>
+</tbody>
+</table>
+<h2 id="best-practices">最佳实践</h2>
+<h3 id="data-quality">数据质量</h3>
+<p>数据质量对 DPO 训练至关重要。偏好数据集应包含多样化的样本，覆盖期望模型表现出的各种行为。清晰的标注指南有助于保持受偏好回答和被拒绝回答的标注一致。提高偏好数据集的质量可以改善模型表现。例如，可以从大型数据集中只保留高质量样本，或只保留与你的应用场景相关的样本。</p>
+<p>训练期间，仔细观察 loss（损失）的收敛情况，并在留出的数据上验证模型表现。可以调整 beta 参数，平衡偏好学习与通用能力的保留。定期使用多样化的 prompt 评估模型，检查模型是否学到了预期偏好以及是否出现过拟合。</p>
+<p>将模型的输出与 reference model 的输出对比，验证偏好对齐是否有所改善。使用多种 prompt（包括边界情况）进行测试，有助于确认模型能在不同场景下体现学到的偏好。</p>
+<h3 id="training-stability">训练稳定性</h3>
+<p>训练时应密切观察损失的收敛情况。DPO 损失应平稳下降，避免振荡或不规则波动。定期将模型输出与 reference model 的输出对比，确认偏好对齐是否有实质性改善。在使用较大学习率或较难的数据集时，尤其要使用 gradient clipping（梯度裁剪，即限制梯度大小），以免训练不稳定。设置 early stopping（早停，即在表现停滞或下降时结束训练），防止过拟合并节省算力。</p>
+<h3 id="evaluation">评估</h3>
+<p>使用多种 prompt（包括边界情况）评估模型，确认模型能在不同场景下稳定体现学到的偏好。将模型的输出与 reference model 的输出对比，验证偏好对齐是否有所改善。</p>
+<h3 id="avoiding-common-pitfalls">避免常见问题</h3>
+<p>实现 DPO 时，应留意模型是否对偏好数据过拟合。过拟合可能让回答变得重复，或使模型丧失通用能力。出现这种情况时，可以降低 beta、缩短训练时间，或增加数据集多样性，以保留通用能力。如果训练后对齐效果几乎没有改善，可能是 preference signal（偏好信号，即数据中体现回答优劣的信息）不足。此时可以提高 beta、改善数据质量，或延长训练时间。</p>
+<p>另一个常见问题是 distribution shift（分布偏移，即训练数据与实际输入的分布不同）。模型在训练所针对的领域表现良好，却难以适应新场景。为减少这一问题，偏好数据集应全面覆盖目标用途，并包含能代表实际应用的多样化样本。目标是让模型能在不同情境中体现学到的偏好，同时保持实用性。</p>
+<h2 id="next-steps">接下来</h2>
+<ul>
+<li>使用你的偏好数据训练 SmolLM3</li>
+<li>评估对齐质量和模型表现</li>
+<li>部署对齐后的模型</li>
+</ul>
+<p>掌握 DPO 后，可以在 <a href="../../unit2/3/">DPO 进阶方法</a>一节继续了解更深入的技术。</p>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit2/2.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit2/1/"><small>上一节</small>Preference Alignment 入门</a><a href="../../unit2/3/"><small>下一节</small>DPO 进阶技术</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#understanding-dpo">理解 DPO</a><a class="h2" href="#how-dpo-works">DPO 的工作原理</a><a class="h3" href="#training-process">训练过程</a><a class="h3" href="#the-dpo-loss-function">DPO 损失函数</a><a class="h2" href="#dpo-dataset-format">DPO 数据集格式</a><a class="h2" href="#implementation-with-trl">使用 TRL 实现 DPO</a><a class="h2" href="#expected-dataset-type">支持的数据集类型</a><a class="h2" href="#best-practices">最佳实践</a><a class="h3" href="#data-quality">数据质量</a><a class="h3" href="#training-stability">训练稳定性</a><a class="h3" href="#evaluation">评估</a><a class="h3" href="#avoiding-common-pitfalls">避免常见问题</a><a class="h2" href="#next-steps">接下来</a></aside></div>
+</body></html>

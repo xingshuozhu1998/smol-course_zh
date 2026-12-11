@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用预训练 VLM · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit3/2/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit3/2">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details open><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/" aria-current="page">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">3. Vision Language Models</div><article><h1 id="using-pretrained-vlms">使用预训练 VLM</h1>
+<p>Vision Language Models（VLM，视觉语言模型）可以<strong>同时处理图像和文本</strong>，完成生成图像描述、回答关于图像的问题和跨模态推理等任务。本节重点介绍 <strong>VLM 如何工作，以及如何实际使用它们</strong>。</p>
+<h2 id="architecture-overview">架构概览</h2>
+<p><img src="https://huggingface.co/datasets/smol-course/images/resolve/main/VLM_Architecture.png" alt="VLM 架构" /></p>
+<p>VLM 将图像处理和文本生成组件结合起来，以便统一理解多模态信息。主要组件如下。</p>
+<ul>
+<li><strong>Image/Vision Encoder（图像或视觉编码器）</strong> 将图像转换为紧凑的数值表示，例如 CLIP 和 SigLIP。</li>
+<li><strong>Embedding Projector（嵌入投影器）</strong> 将图像特征与文本 embedding（嵌入表示）对齐。通常采用针对多模态任务微调的小型 MLP（多层感知机）或线性层。</li>
+<li><strong>Multimodal Projector / Fusion Module（多模态投影器或融合模块）</strong> 融合视觉和文本表示，并加强两者之间的联系。融合建立在对齐的基础上，让不同模态之间能够充分交互。</li>
+<li><strong>Text Decoder（文本解码器）</strong> 根据融合后的多模态表示生成文本或其他输出。</li>
+</ul>
+<p>大多数 VLM 使用<strong>预训练 Image Encoder 和 Text Decoder</strong>，再用成对的图像和文本数据进行微调，以提高训练效率和泛化能力。</p>
+<h2 id="practical-usage">实际用途</h2>
+<p>VLM 可以用于以下任务。</p>
+<ul>
+<li><strong>Image Captioning（图像描述生成）</strong> 为图像生成描述</li>
+<li><strong>Visual Question Answering（VQA，视觉问答）</strong> 回答关于图像的问题</li>
+<li><strong>Cross-Modal Retrieval（跨模态检索）</strong> 通过图像查找匹配的文本，或通过文本查找匹配的图像</li>
+<li><strong>创意应用</strong>涵盖设计、艺术生成和多媒体内容创作</li>
+</ul>
+<p>高质量的配对数据集至关重要。🤗 Transformers 提供了预训练模型和简化的微调流程。</p>
+<p><img src="https://huggingface.co/datasets/smol-course/images/resolve/main/VLM_Usage.png" alt="VLM 的用途" /></p>
+<h3 id="chat-format">对话格式</h3>
+<p>许多 VLM 支持<strong>对话式交互</strong>，消息由以下部分组成。</p>
+<ol>
+<li><strong>System message（系统消息）</strong> 设定上下文，例如 <code>&quot;You are an assistant analyzing visual data.&quot;</code>。</li>
+<li><strong>User queries（用户提问）</strong> 包含文本和图像。</li>
+<li><strong>Assistant responses（助手回复）</strong> 包含模型根据多模态分析生成的文本。</li>
+</ol>
+<p>下面是一段示例对话。</p>
+<pre><code class="language-json"><span class="p">[</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;system&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;You are a VLM specialized in charts.&quot;</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;image&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;image&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;image_data&gt;&quot;</span><span class="p">},</span>
+<span class="w">      </span><span class="p">{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;What is the highest value in this chart?&quot;</span><span class="p">}</span>
+<span class="w">    </span><span class="p">]</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;type&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;text&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;text&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;42&quot;</span><span class="p">}]</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">]</span>
+</code></pre>
+<p>VLM 也可以接收<strong>多张图像或多个视频帧</strong>。你可以通过同一个 Chat Template（对话模板）传入一组图像。</p>
+<h2 id="using-a-vlm-via-pipeline">通过 pipeline 使用 VLM</h2>
+<p>如<a href="../../unit1/2/">第 1 单元</a>所述，使用 VLM 最简便的方式是调用 🤗 提供的 <code>pipeline</code> 接口。</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipeline</span>
+
+<span class="c1"># Initialize the pipeline with a VLM</span>
+<span class="n">pipe</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span><span class="s2">&quot;image-text-to-text&quot;</span><span class="p">,</span> <span class="s2">&quot;HuggingFaceTB/SmolVLM2-2.2B-Instruct&quot;</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">)</span>
+
+<span class="c1"># Define your conversation with an image</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+     <span class="p">{</span>
+         <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span>
+         <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="p">[</span>
+             <span class="p">{</span>
+                 <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;image&quot;</span><span class="p">,</span>
+                 <span class="s2">&quot;image&quot;</span><span class="p">:</span> <span class="s2">&quot;https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/bee.jpg&quot;</span><span class="p">,</span>
+             <span class="p">},</span>
+             <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="s2">&quot;Describe this image.&quot;</span><span class="p">},</span>
+         <span class="p">],</span>
+     <span class="p">}</span>
+ <span class="p">]</span>
+
+<span class="n">outputs</span> <span class="o">=</span> <span class="n">pipe</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">messages</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">return_full_text</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="c1"># Generate response - pipeline handles multimodal inputs automatically</span>
+<span class="n">response</span> <span class="o">=</span> <span class="n">pipe</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">response</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">&#39;generated_text&#39;</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s1">&#39;content&#39;</span><span class="p">])</span>  <span class="c1"># Print the model&#39;s description</span>
+</code></pre>
+<details>
+<summary>输出</summary>
+<pre><code class="language-text">The image depicts a close-up view of a flower garden, specifically focusing on a pink flower. The flower is the central subject of the image, and it is a prominent feature due to its vibrant color and intricate details. The flower has a circular shape, with petals that are slightly curled and have a gradient from light to dark pink. The petals are arranged symmetrically around the central pistil, which is visible in the center of the flower. The pistil is a small, yellow structure that is surrounded by a cluster of stamens, which are visible as small, yellow structures. The flower also has a small, black
+</code></pre>
+</details>
+<h2 id="using-a-vlm-via-transformers-full-control">通过 Transformers 直接使用 VLM</h2>
+<p>在进阶场景中，可以直接通过 🤗 Transformers 调用 VLM，<strong>逐一控制各个组件</strong>。<br />
+要降低内存占用并加快推理，可以使用 <code>bitsandbytes</code> 进行 <strong>4-bit Quantization（4 位量化）</strong>。</p>
+<p>标准 LLM 通常只需 tokenizer（分词器）。VLM 使用 <strong>processor（处理器）</strong> 同时完成<strong>文本 tokenization（分词）</strong> 和<strong>图像预处理</strong>，从而简化多模态输入的准备过程。</p>
+<pre><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoProcessor</span><span class="p">,</span> <span class="n">AutoModelForImageTextToText</span><span class="p">,</span> <span class="n">BitsAndBytesConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers.image_utils</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_image</span>
+
+<span class="n">device</span> <span class="o">=</span> <span class="s2">&quot;cuda&quot;</span> <span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">()</span> <span class="k">else</span> <span class="s2">&quot;cpu&quot;</span>
+
+<span class="c1"># Quantization for efficiency</span>
+<span class="n">quant_config</span> <span class="o">=</span> <span class="n">BitsAndBytesConfig</span><span class="p">(</span><span class="n">load_in_4bit</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">model_name</span> <span class="o">=</span> <span class="s2">&quot;HuggingFaceTB/SmolVLM2-2.2B-Instruct&quot;</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForImageTextToText</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_name</span><span class="p">,</span> <span class="n">quantization_config</span><span class="o">=</span><span class="n">quant_config</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+<span class="n">processor</span> <span class="o">=</span> <span class="n">AutoProcessor</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_name</span><span class="p">)</span>
+</code></pre>
+<h3 id="example-describe-an-image">示例：描述图像</h3>
+<p>可以用 <strong>Chat Template</strong> 来描述图像。消息中的每张图像用 <code>{&quot;type&quot;: &quot;image&quot;}</code> 表示，实际图像数据通过 <code>images</code> 参数传给 processor。processor 会同时处理文本和视觉输入。</p>
+<pre><code class="language-python"><span class="c1"># Load image</span>
+<span class="n">image_url</span> <span class="o">=</span> <span class="s2">&quot;https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/bee.jpg&quot;</span>
+<span class="n">image</span> <span class="o">=</span> <span class="n">load_image</span><span class="p">(</span><span class="n">image_url</span><span class="p">)</span>
+
+<span class="c1"># Create input messages</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span>
+        <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;image&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;text&quot;</span><span class="p">,</span> <span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="s2">&quot;Can you describe the image?&quot;</span><span class="p">}</span>
+        <span class="p">]</span>
+    <span class="p">},</span>
+<span class="p">]</span>
+
+<span class="c1"># Prepare inputs</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="n">processor</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">processor</span><span class="p">(</span><span class="n">text</span><span class="o">=</span><span class="n">prompt</span><span class="p">,</span> <span class="n">images</span><span class="o">=</span><span class="p">[</span><span class="n">image</span><span class="p">],</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span>
+<span class="n">inputs</span> <span class="o">=</span> <span class="n">inputs</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+
+<span class="c1"># Generate outputs</span>
+<span class="n">generated_ids</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">inputs</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">500</span><span class="p">)</span>
+<span class="n">generated_texts</span> <span class="o">=</span> <span class="n">processor</span><span class="o">.</span><span class="n">batch_decode</span><span class="p">(</span>
+    <span class="n">generated_ids</span><span class="p">,</span>
+    <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+
+<span class="c1"># Extract only the assistant response</span>
+<span class="n">assistant_response</span> <span class="o">=</span> <span class="n">generated_texts</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;Assistant:&quot;</span><span class="p">)[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">strip</span><span class="p">()</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">assistant_response</span><span class="p">)</span>
+</code></pre>
+<details>
+<summary>输出</summary>
+<pre><code class="language-text">The image is of a bee on a flower.
+</code></pre>
+</details>
+<p>processor 会整合文本和图像输入，使模型能够生成连贯的多模态输出。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>类似的模板还可以处理多张图像、OCR（光学字符识别）任务，甚至视频帧，使 VLM 能适用于多种场景。</p>
+</blockquote>
+<h2 id="resources">参考资料</h2>
+<ul>
+<li><a href="https://huggingface.co/blog/vlms-2025">Vision Language Models 的进展</a></li>
+<li><a href="https://huggingface.co/blog/vlms">Vision Language Model 详解</a></li>
+<li><a href="https://huggingface.co/blog/smolvlm">SmolVLM，小巧而强大的 Vision Language Model</a></li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit3/2.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit3/1/"><small>上一节</small>Vision Language Models 入门</a><a href="../../unit3/3/"><small>下一节</small>VLM Fine-Tuning</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#architecture-overview">架构概览</a><a class="h2" href="#practical-usage">实际用途</a><a class="h3" href="#chat-format">对话格式</a><a class="h2" href="#using-a-vlm-via-pipeline">通过 pipeline 使用 VLM</a><a class="h2" href="#using-a-vlm-via-transformers-full-control">通过 Transformers 直接使用 VLM</a><a class="h3" href="#example-describe-an-image">示例：描述图像</a><a class="h2" href="#resources">参考资料</a></aside></div>
+</body></html>

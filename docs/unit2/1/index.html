@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用 SmolLM3 进行 Preference Alignment · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit2/1/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit2/1">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details open><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/" aria-current="page">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">2. Preference Alignment</div><article><h1 id="introduction-to-preference-alignment-with-smollm3">使用 SmolLM3 进行 Preference Alignment</h1>
+<p>欢迎来到这门迷你微调课程的第 3 单元！本单元将以第 1 单元的 Instruction Tuning（指令微调）为基础，带你使用 <strong>SmolLM3</strong> 实践 Preference Alignment（偏好对齐）。你将学习用 Direct Preference Optimization（DPO，直接偏好优化）使语言模型符合人类偏好，从而打造更有帮助、更安全、更诚实的 AI 助手。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>学完本单元，你将能用 Direct Preference Optimization（DPO）使 LLM（大语言模型）符合人类偏好。这门课篇幅短，节奏快！如果你想循序渐进，可以看看 <a href="https://huggingface.co/learn/llm-course/chapter1/1">LLM 课程</a>。</p>
+<p>学完本单元并完成作业后，记得做一下<a href="https://huggingface.co/spaces/smol-course/unit_3_quiz">测验</a>，检验自己的掌握情况！</p>
+</blockquote>
+<h2 id="what-is-preference-alignment">什么是 Preference Alignment？</h2>
+<p>Supervised Fine-Tuning（SFT，监督微调）教会模型遵循指令和参与对话。Preference Alignment 在此基础上，训练模型生成更符合人类偏好的回答。模型在遵循指令之外，还要理解人的实际需求。这让语言模型更适合实际应用。</p>
+<p>Preference Alignment 能改善 AI 开发中多方面的模型行为。经过偏好对齐的模型较少生成有害、带有偏见或不恰当的回答，输出也更有用，更贴近用户的实际需求。这样的模型回答更真实，更少出现 hallucination（幻觉），也更符合人类的价值观和伦理规范。总体而言，回答的连贯性、相关性和质量都会提高。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>如果想深入了解对齐方法，可以阅读首次提出 DPO 的 <a href="https://huggingface.co/papers/2305.18290">Direct Preference Optimization 论文</a>。</p>
+</blockquote>
+<h2 id="direct-preference-optimization-dpo">Direct Preference Optimization (DPO)</h2>
+<p>DPO 将独立的 reward model（奖励模型）和复杂的强化学习从偏好对齐过程中省去，大幅简化了训练。本单元将介绍这种常用的语言模型偏好对齐方法。</p>
+<p>DPO 的对齐流程比 Reinforcement Learning from Human Feedback（RLHF，基于人类反馈的强化学习）简单得多，主要分两个阶段。</p>
+<ol>
+<li>对 base model（基础模型）做 Supervised Fine-Tuning，使其学会遵循指令。</li>
+<li>用 Direct Preference Optimization 直接根据偏好数据优化模型。</li>
+</ol>
+<p>这套流程可直接使用偏好数据训练，省去独立的 reward model 和复杂的强化学习，同时获得相当甚至更好的结果。如果你第一次接触 RLHF，课程后面会进一步介绍，并比较 RLHF 和 DPO。</p>
+<p>本单元的练习将继续使用 <a href="https://hf.co/blog/smollm3">SmolLM3</a> 进行 Preference Alignment。你可以使用已经完成指令微调的模型，也可以使用第 1 单元练习训练出的模型。</p>
+<h2 id="what-you-ll-build">你将完成什么</h2>
+<p>本单元通过动手练习培养偏好对齐技能，你将学习如何使用偏好数据集对 SmolLM3 进行 DPO 训练。</p>
+<ul>
+<li>掌握 DPO 超参数的配置和调优方法。</li>
+<li>将 DPO 训练结果与经过指令微调的 baseline（基线）模型比较。</li>
+<li>使用标准 benchmark（基准测试）评估模型的安全性和对齐质量。</li>
+<li>将对齐后的模型提交到课程排行榜。</li>
+<li>了解如何部署对齐后的模型以支持实际应用。</li>
+</ul>
+<p>准备好用 DPO 让模型更符合人类偏好了吗？开始吧！</p>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit2/1.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/6/"><small>上一节</small>提交期末项目</a><a href="../../unit2/2/"><small>下一节</small>Direct Preference Optimization (DPO)</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#what-is-preference-alignment">什么是 Preference Alignment？</a><a class="h2" href="#direct-preference-optimization-dpo">Direct Preference Optimization (DPO)</a><a class="h2" href="#what-you-ll-build">你将完成什么</a></aside></div>
+</body></html>

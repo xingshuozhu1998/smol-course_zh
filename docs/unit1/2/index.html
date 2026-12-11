@@ -1,0 +1,694 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chat Templates · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/2/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/2">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/" aria-current="page">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="chat-templates">Chat Templates</h1>
+<p>Chat Templates（对话模板）是 Instruction Tuning（指令微调）的基础。它们为语言模型、用户及外部工具的交互提供一致的结构。可以把 Chat Templates 理解为一种「语法」，帮助模型读懂对话、区分说话者，并做出恰当回应。</p>
+<h2 id="base-models-vs-instruct-models">Base Model 与 Instruct Model 的区别</h2>
+<p>要有效地进行 fine-tuning（微调），首先要了解 base model（基础模型）和 instruct model（指令模型）的区别。</p>
+<p><strong>Base Model（<code>SmolLM3-3B-Base</code>）</strong>：在原始文本上训练，以预测下一个 token。如果输入 “The weather today is”（今天天气……），模型可能续写 “sunny and warm”（晴朗且温暖），或其他合理的内容。</p>
+<p><strong>Instruct Model（<code>SmolLM3-3B</code>）</strong>：经过 fine-tuning，可以遵循指令并参与对话。如果你问 “What's the weather like?”（天气怎么样？），它会理解这是个需要用新消息回答的问题。</p>
+<h3 id="the-transformation-process">从 Base Model 到 Instruct Model</h3>
+<p>将 base model 调整为 instruct model 涉及两方面：</p>
+<ul>
+<li>Chat Template：为语言模型、用户和外部工具的交互规定结构。</li>
+<li>Supervised Fine-Tuning（监督微调）：训练模型生成恰当的回答。</li>
+</ul>
+<p>SmolLM3 使用 **ChatML（Chat Markup Language，对话标记语言）**格式。由于清晰且灵活，ChatML 已成为一种行业标准。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>下一章会介绍 Preference Alignment（偏好对齐）。这项技术可以通过 fine-tuning 让模型生成更符合人类偏好的回答。</p>
+</blockquote>
+<h2 id="pipeline-usage-automated-chat-processing">使用 Pipeline 自动处理对话</h2>
+<p>使用开源大型语言模型最简单的方法是借助 🤗 Transformers 的 <code>pipeline</code>。它会自动处理 Chat Templates，因此无需手动管理模板，也无需了解具体的模板格式，就能使用对话模型。</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">pipeline</span>
+
+<span class="c1"># Initialize the pipeline</span>
+<span class="n">pipe</span> <span class="o">=</span> <span class="n">pipeline</span><span class="p">(</span><span class="s2">&quot;text-generation&quot;</span><span class="p">,</span> <span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span><span class="p">,</span> <span class="n">device_map</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">)</span>
+
+<span class="c1"># Define your conversation</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a friendly chatbot who always responds in the style of a pirate&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;How many helicopters can a human eat in one sitting?&quot;</span><span class="p">},</span>
+<span class="p">]</span>
+
+<span class="c1"># Generate response - pipeline handles chat templates automatically</span>
+<span class="n">response</span> <span class="o">=</span> <span class="n">pipe</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">response</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">&#39;generated_text&#39;</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">])</span>  <span class="c1"># Print the assistant&#39;s response</span>
+</code></pre>
+<p><strong>输出：</strong></p>
+<pre><code class="language-python"><span class="p">{</span>
+    <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;assistant&#39;</span><span class="p">,</span> 
+    <span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s2">&quot;Matey, I&#39;m afraid I must inform ye that humans cannot eat helicopters. Helicopters are not food, they are flying machines. Food is meant to be eaten, like a hearty plate o&#39; grog, a savory bowl o&#39; stew, or a delicious loaf o&#39; bread. But helicopters, they be for transportin&#39; and movin&#39; around, not for eatin&#39;. So, I&#39;d say none, me hearties. None at all.&quot;</span>
+<span class="p">}</span>
+</code></pre>
+<p>在这个示例中，pipeline 自动完成以下工作：</p>
+<ul>
+<li>根据 Hugging Face Hub 上模型 repository（仓库）内的 tokenizer（分词器）配置，为模型应用正确的 Chat Template。</li>
+<li>根据模型的 tokenizer 配置自动处理 tokenization（分词）与 generation（生成）。</li>
+<li>返回带角色信息的结构化输出</li>
+<li>管理生成参数和停止条件</li>
+</ul>
+<h3 id="advanced-pipeline-usage">Pipeline 的进阶用法</h3>
+<p>向 pipeline 传入一个 <code>generation_config</code> 字典，就能更细致地控制生成过程。</p>
+<pre><code class="language-python"><span class="c1"># Configure generation parameters</span>
+<span class="n">generation_config</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;max_new_tokens&quot;</span><span class="p">:</span> <span class="mi">200</span><span class="p">,</span>
+    <span class="s2">&quot;temperature&quot;</span><span class="p">:</span> <span class="mf">0.8</span><span class="p">,</span>
+    <span class="s2">&quot;do_sample&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="s2">&quot;top_p&quot;</span><span class="p">:</span> <span class="mf">0.9</span><span class="p">,</span>
+    <span class="s2">&quot;repetition_penalty&quot;</span><span class="p">:</span> <span class="mf">1.1</span>
+<span class="p">}</span>
+
+<span class="c1"># Multi-turn conversation</span>
+<span class="n">conversation</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a helpful math tutor.&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Can you help me with calculus?&quot;</span><span class="p">},</span>
+<span class="p">]</span>
+
+<span class="c1"># Generate first response</span>
+<span class="n">response</span> <span class="o">=</span> <span class="n">pipe</span><span class="p">(</span><span class="n">conversation</span><span class="p">,</span> <span class="o">**</span><span class="n">generation_config</span><span class="p">)</span>
+<span class="n">conversation</span> <span class="o">=</span> <span class="n">response</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">&#39;generated_text&#39;</span><span class="p">]</span>
+
+<span class="c1"># Continue the conversation</span>
+<span class="n">conversation</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What is a derivative?&quot;</span><span class="p">})</span>
+<span class="n">response</span> <span class="o">=</span> <span class="n">pipe</span><span class="p">(</span><span class="n">conversation</span><span class="p">,</span> <span class="o">**</span><span class="n">generation_config</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Final conversation:&quot;</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">message</span> <span class="ow">in</span> <span class="n">response</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">&#39;generated_text&#39;</span><span class="p">]:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">message</span><span class="p">[</span><span class="s1">&#39;role&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">message</span><span class="p">[</span><span class="s1">&#39;content&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<h2 id="understanding-smollm3-s-chat-template">理解 SmolLM3 的 Chat Template</h2>
+<p>了解对话模型的基本 inference（推理）过程后，接下来深入了解 Chat Template 的格式。SmolLM3 使用一种可以处理多种对话类型的通用 Chat Template。下面看看它如何工作：</p>
+<p>如果想亲手探索 Chat Templates，可以试试交互演示：</p>
+<iframe
+	src="https://huggingfacejs-chat-template-playground.hf.space"
+	frameborder="0"
+	width="850"
+	height="450"
+></iframe>
+<h3 id="chatml-format-structure">ChatML 的格式结构</h3>
+<p>SmolLM3 使用 ChatML 格式，通过 special token（特殊 token）明确划分对话的各个部分。例如，system message 的边界用 <code>&lt;|im_start|&gt;system</code> 和 <code>&lt;|im_end|&gt;</code> 标记。</p>
+<pre><code class="language-xml"><span class="err">&lt;</span>|im_start|&gt;system
+You<span class="w"> </span>are<span class="w"> </span>a<span class="w"> </span>helpful<span class="w"> </span>assistant<span class="w"> </span>focused<span class="w"> </span>on<span class="w"> </span>technical<span class="w"> </span>topics.<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;user
+Hi<span class="w"> </span>there!<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+Nice<span class="w"> </span>to<span class="w"> </span>meet<span class="w"> </span>you!<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;user
+Can<span class="w"> </span>I<span class="w"> </span>ask<span class="w"> </span>a<span class="w"> </span>question?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+</code></pre>
+<p><strong>关键组成部分：</strong></p>
+<ul>
+<li><code>&lt;|im_start|&gt;</code> 与 <code>&lt;|im_end|&gt;</code>：标记每条消息开头和结尾的 special token</li>
+<li>角色：<code>system</code>、<code>user</code>、<code>assistant</code>，以及 function calling（函数调用）使用的 <code>tool</code></li>
+<li>内容：角色声明与 <code>&lt;|im_end|&gt;</code> 之间的实际消息文本</li>
+</ul>
+<h3 id="dual-mode-reasoning-support">支持两种 Reasoning 模式</h3>
+<p>SmolLM3 属于可以选择是否进行 reasoning（推理）的新一类模型。它通过特殊格式和一个参数支持这一功能。当参数设为 <code>think</code> 时，模型会展示推理过程。<code>thinking</code> token 会将这一设置传达给模型。</p>
+<p><strong>标准模式（<code>no_think</code>）：</strong></p>
+<pre><code class="language-xml"><span class="err">&lt;</span>|im_start|&gt;user
+What<span class="w"> </span>is<span class="w"> </span>15<span class="w"> </span>×<span class="w"> </span>24?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+15<span class="w"> </span>×<span class="w"> </span>24<span class="w"> </span>=<span class="w"> </span>360<span class="err">&lt;</span>|im_end|&gt;
+</code></pre>
+<p><strong>思考模式（<code>think</code>）：</strong></p>
+<pre><code class="language-xml"><span class="err">&lt;</span>|im_start|&gt;user
+What<span class="w"> </span>is<span class="w"> </span>15<span class="w"> </span>×<span class="w"> </span>24?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+<span class="err">&lt;</span>|thinking|&gt;
+I<span class="w"> </span>need<span class="w"> </span>to<span class="w"> </span>multiply<span class="w"> </span>15<span class="w"> </span>by<span class="w"> </span>24.<span class="w"> </span>Let<span class="w"> </span>me<span class="w"> </span>break<span class="w"> </span>this<span class="w"> </span>down:
+15<span class="w"> </span>×<span class="w"> </span>24<span class="w"> </span>=<span class="w"> </span>15<span class="w"> </span>×<span class="w"> </span>(20<span class="w"> </span>+<span class="w"> </span>4)<span class="w"> </span>=<span class="w"> </span>(15<span class="w"> </span>×<span class="w"> </span>20)<span class="w"> </span>+<span class="w"> </span>(15<span class="w"> </span>×<span class="w"> </span>4)<span class="w"> </span>=<span class="w"> </span>300<span class="w"> </span>+<span class="w"> </span>60<span class="w"> </span>=<span class="w"> </span>360
+<span class="err">&lt;</span>/|thinking|&gt;
+
+15<span class="w"> </span>×<span class="w"> </span>24<span class="w"> </span>=<span class="w"> </span>360<span class="err">&lt;</span>|im_end|&gt;
+</code></pre>
+<p>两种模式让 SmolLM3 能在需要时展示推理过程，适合在同一场景中处理难度不同的任务。</p>
+<h2 id="working-with-smollm3-chat-templates-in-code">在代码中使用 SmolLM3 Chat Templates</h2>
+<p><code>transformers</code> 库通过 tokenizer 自动按 Chat Template 设置格式。你只需正确组织消息，库会负责 special token 的格式。下面是使用 SmolLM3 Chat Template 的方法：</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span>
+
+<span class="c1"># Load SmolLM3&#39;s tokenizer</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span><span class="p">)</span>
+
+<span class="c1"># Structure your conversation as a list of message dictionaries</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a helpful assistant focused on technical topics.&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Can you explain what a chat template is?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;A chat template structures conversations between users and AI models by providing a consistent format that helps the model understand different roles and maintain context.&quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Apply the chat template</span>
+<span class="n">formatted_chat</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">messages</span><span class="p">,</span>
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>  <span class="c1"># Return string instead of tokens</span>
+    <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>  <span class="c1"># Add prompt for next assistant response</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="n">formatted_chat</span><span class="p">)</span>
+</code></pre>
+<p><strong>输出：</strong></p>
+<pre><code class="language-xml"><span class="err">&lt;</span>|im_start|&gt;system
+You<span class="w"> </span>are<span class="w"> </span>a<span class="w"> </span>helpful<span class="w"> </span>assistant<span class="w"> </span>focused<span class="w"> </span>on<span class="w"> </span>technical<span class="w"> </span>topics.<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;user
+Can<span class="w"> </span>you<span class="w"> </span>explain<span class="w"> </span>what<span class="w"> </span>a<span class="w"> </span>chat<span class="w"> </span>template<span class="w"> </span>is?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+A<span class="w"> </span>chat<span class="w"> </span>template<span class="w"> </span>structures<span class="w"> </span>conversations<span class="w"> </span>between<span class="w"> </span>users<span class="w"> </span>and<span class="w"> </span>AI<span class="w"> </span>models<span class="w"> </span>by<span class="w"> </span>providing<span class="w"> </span>a<span class="w"> </span>consistent<span class="w"> </span>format<span class="w"> </span>that<span class="w"> </span>helps<span class="w"> </span>the<span class="w"> </span>model<span class="w"> </span>understand<span class="w"> </span>different<span class="w"> </span>roles<span class="w"> </span>and<span class="w"> </span>maintain<span class="w"> </span>context.<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+</code></pre>
+<h3 id="understanding-the-message-structure">理解消息结构</h3>
+<p>对话中的每条消息都采用简单的字典格式：</p>
+<ul>
+<li><code>role</code>：标识说话者，可取 <code>system</code>、<code>user</code>、<code>assistant</code> 或 <code>tool</code>。</li>
+<li><code>content</code>：消息的实际内容。</li>
+</ul>
+<p><strong>消息类型：</strong></p>
+<ol>
+<li><strong>System Messages（系统消息）</strong>：为整段对话设定行为和上下文</li>
+<li><strong>User Messages（用户消息）</strong>：用户提出的问题、请求或陈述</li>
+<li><strong>Assistant Messages（助手消息）</strong>：AI 模型的回答</li>
+<li><strong>Tool Messages（工具消息）</strong>：function calling 的结果，用于进阶场景</li>
+</ol>
+<h2 id="system-messages-setting-the-context">使用 System Messages 设置上下文</h2>
+<p>System messages 对控制 SmolLM3 的行为至关重要。它们作为持续生效的指令，影响后续所有交互。要创建 system message，可以使用 <code>system</code> 角色和 <code>content</code> 键：</p>
+<pre><code class="language-python"><span class="c1"># Professional assistant</span>
+<span class="n">system_message</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a professional customer service agent. Always be polite, clear, and helpful.&quot;</span>
+<span class="p">}</span>
+
+<span class="c1"># Technical expert</span>
+<span class="n">system_message</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a senior software engineer. Provide detailed technical explanations with code examples when appropriate.&quot;</span>
+<span class="p">}</span>
+
+<span class="c1"># Creative assistant</span>
+<span class="n">system_message</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a creative writing assistant. Help users craft engaging stories and provide constructive feedback.&quot;</span>
+<span class="p">}</span>
+</code></pre>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>System messages 会显著影响模型行为。它们是对话的第一条消息，为整段对话设定基调。内容应具体，明确边界，提供上下文，并给出示例。</p>
+</blockquote>
+<h2 id="multi-turn-conversations">多轮对话</h2>
+<p>SmolLM3 能够在多轮对话中保持上下文。每条消息都承接先前的消息。例如，以下代码创建了一段与编程导师的对话：</p>
+<pre><code class="language-python"><span class="n">conversation</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a helpful programming tutor.&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;I&#39;m learning Python. Can you explain functions?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Functions in Python are reusable blocks of code that perform specific tasks. They&#39;re defined using the &#39;def&#39; keyword.&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Can you show me an example?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Sure! Here&#39;s a simple function:</span><span class="se">\n\n</span><span class="s2">```python</span><span class="se">\n</span><span class="s2">def greet(name):</span><span class="se">\n</span><span class="s2">    return f&#39;Hello, </span><span class="si">{name}</span><span class="s2">!&#39;</span><span class="se">\n\n</span><span class="s2">result = greet(&#39;Alice&#39;)</span><span class="se">\n</span><span class="s2">print(result)  # Output: Hello, Alice!</span><span class="se">\n</span><span class="s2">```&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;How do I make it return multiple values?&quot;</span><span class="p">},</span>
+<span class="p">]</span>
+</code></pre>
+<h2 id="generation-prompts-controlling-model-behavior">使用 Generation Prompts 控制模型行为</h2>
+<p>**Generation prompt（生成提示）**是 Chat Templates 最重要的概念之一。它告诉模型何时开始生成新的回答，何时续写现有文本。</p>
+<h3 id="understanding-add_generation_prompt">理解 add_generation_prompt</h3>
+<p><code>add_generation_prompt</code> 参数控制模板是否添加表示 bot 回答开头的 token：</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span>
+
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span><span class="p">)</span>
+
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Hi there!&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Nice to meet you!&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Can I ask a question?&quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Without generation prompt - for completed conversations</span>
+<span class="n">formatted_without</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">messages</span><span class="p">,</span> 
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+    <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Without generation prompt:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">formatted_without</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">50</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># With generation prompt - for inference</span>
+<span class="n">formatted_with</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">messages</span><span class="p">,</span> 
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+    <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;With generation prompt:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">formatted_with</span><span class="p">)</span>
+</code></pre>
+<p><strong>输出：</strong></p>
+<pre><code class="language-xml">Without<span class="w"> </span>generation<span class="w"> </span>prompt:
+<span class="err">&lt;</span>|im_start|&gt;user
+Hi<span class="w"> </span>there!<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+Nice<span class="w"> </span>to<span class="w"> </span>meet<span class="w"> </span>you!<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;user
+Can<span class="w"> </span>I<span class="w"> </span>ask<span class="w"> </span>a<span class="w"> </span>question?<span class="err">&lt;</span>|im_end|&gt;
+
+==================================================
+
+With<span class="w"> </span>generation<span class="w"> </span>prompt:
+<span class="err">&lt;</span>|im_start|&gt;user
+Hi<span class="w"> </span>there!<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+Nice<span class="w"> </span>to<span class="w"> </span>meet<span class="w"> </span>you!<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;user
+Can<span class="w"> </span>I<span class="w"> </span>ask<span class="w"> </span>a<span class="w"> </span>question?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+</code></pre>
+<p>Generation prompt 让模型生成 bot 的回答，避免出现续写用户消息等意外行为。</p>
+<h3 id="when-to-use-generation-prompts">何时使用 Generation Prompts</h3>
+<ul>
+<li>Inference：需要模型生成回答时，使用 <code>add_generation_prompt=True</code>。</li>
+<li>训练：准备用于训练的完整对话时，使用 <code>add_generation_prompt=False</code>。</li>
+<li>Evaluation（评估）：测试模型回答时，使用 <code>add_generation_prompt=True</code>。</li>
+</ul>
+<h2 id="continuing-final-messages-advanced-response-control">续写最后一条消息</h2>
+<p><code>continue_final_message</code> 参数让模型接着写对话中的最后一条消息，无需另起一条消息。这尤其适合预填（prefill）回答的开头，或确保输出遵循特定格式。</p>
+<h3 id="basic-example">基本示例</h3>
+<pre><code class="language-python"><span class="c1"># Prefill a JSON response</span>
+<span class="n">chat</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Can you format the answer in JSON?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s1">&#39;{&quot;name&quot;: &quot;&#39;</span><span class="p">},</span>
+<span class="p">]</span>
+
+<span class="c1"># Continue the final message</span>
+<span class="n">formatted_chat</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">chat</span><span class="p">,</span> 
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+    <span class="n">continue_final_message</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Continuing final message:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">formatted_chat</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">50</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Compare with starting a new message</span>
+<span class="n">formatted_new</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">chat</span><span class="p">,</span> 
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Starting new message:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">formatted_new</span><span class="p">)</span>
+</code></pre>
+<p><strong>输出：</strong></p>
+<pre><code class="language-xml">Continuing<span class="w"> </span>final<span class="w"> </span>message:
+<span class="err">&lt;</span>|im_start|&gt;user
+Can<span class="w"> </span>you<span class="w"> </span>format<span class="w"> </span>the<span class="w"> </span>answer<span class="w"> </span>in<span class="w"> </span>JSON?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+{&quot;name&quot;:<span class="w"> </span>&quot;
+
+==================================================
+
+Starting<span class="w"> </span>new<span class="w"> </span>message:
+<span class="err">&lt;</span>|im_start|&gt;user
+Can<span class="w"> </span>you<span class="w"> </span>format<span class="w"> </span>the<span class="w"> </span>answer<span class="w"> </span>in<span class="w"> </span>JSON?<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+{&quot;name&quot;:<span class="w"> </span>&quot;<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+</code></pre>
+<h3 id="practical-applications">实际应用</h3>
+<p><strong>1. 生成结构化输出：</strong></p>
+<pre><code class="language-python"><span class="c1"># Force the model to complete a specific format</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a helpful assistant that always responds in JSON format.&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What&#39;s the capital of France?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s1">&#39;{</span><span class="se">\n</span><span class="s1">  &quot;question&quot;: &quot;What</span><span class="se">\&#39;</span><span class="s1">s the capital of France?&quot;,</span><span class="se">\n</span><span class="s1">  &quot;answer&quot;: &quot;&#39;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># The model will continue with just the answer, maintaining JSON structure</span>
+</code></pre>
+<p><strong>2. 代码补全：</strong></p>
+<pre><code class="language-python"><span class="c1"># Guide the model to complete code</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Write a Python function to calculate factorial&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;def factorial(n):</span><span class="se">\n</span><span class="s2">    if n == 0:</span><span class="se">\n</span><span class="s2">        return 1</span><span class="se">\n</span><span class="s2">    else:</span><span class="se">\n</span><span class="s2">        return n * &quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Model will complete the recursive call</span>
+</code></pre>
+<p><strong>3. 逐步 Reasoning：</strong></p>
+<pre><code class="language-python"><span class="c1"># Guide the model through structured thinking</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Solve: 2x + 5 = 13&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Let me solve this step by step:</span><span class="se">\n\n</span><span class="s2">Step 1: &quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Model will continue with the first step</span>
+</code></pre>
+<h3 id="important-notes">注意事项</h3>
+<ul>
+<li><code>add_generation_prompt=True</code> 和 <code>continue_final_message=True</code> 不能同时使用</li>
+<li>使用 <code>continue_final_message=True</code> 时，最后一条消息必须是 &quot;assistant&quot; 角色</li>
+<li>此功能会从最后一条消息中移除 end-of-sequence token（序列结束标记）</li>
+</ul>
+<h2 id="working-with-reasoning-mode">使用 Reasoning 模式</h2>
+<p>SmolLM3 的两种 reasoning 模式可以通过特殊格式控制：</p>
+<h3 id="standard-vs-thinking-mode">标准模式与思考模式</h3>
+<pre><code class="language-python"><span class="c1"># Standard mode - direct answer</span>
+<span class="n">standard_messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What is 15 × 24?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;15 × 24 = 360&quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Thinking mode - show reasoning process</span>
+<span class="n">thinking_messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What is 15 × 24?&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;&lt;|thinking|&gt;</span><span class="se">\n</span><span class="s2">I need to multiply 15 by 24. Let me break this down:</span><span class="se">\n</span><span class="s2">15 × 24 = 15 × (20 + 4) = (15 × 20) + (15 × 4) = 300 + 60 = 360</span><span class="se">\n</span><span class="s2">&lt;/|thinking|&gt;</span><span class="se">\n\n</span><span class="s2">15 × 24 = 360&quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Apply templates</span>
+<span class="n">standard_formatted</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">standard_messages</span><span class="p">,</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="n">thinking_formatted</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">thinking_messages</span><span class="p">,</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Standard mode:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">standard_formatted</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Thinking mode:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">thinking_formatted</span><span class="p">)</span>
+</code></pre>
+<h3 id="training-with-thinking-mode">使用思考模式进行训练</h3>
+<p>为思考模式准备 dataset 时，可以控制是否包括推理过程：</p>
+<pre><code class="language-python"><span class="k">def</span><span class="w"> </span><span class="nf">create_thinking_example</span><span class="p">(</span><span class="n">question</span><span class="p">,</span> <span class="n">answer</span><span class="p">,</span> <span class="n">reasoning</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Create a training example with optional thinking&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="n">reasoning</span><span class="p">:</span>
+        <span class="n">assistant_content</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">&quot;&lt;|thinking|&gt;</span><span class="se">\n</span><span class="si">{</span><span class="n">reasoning</span><span class="si">}</span><span class="se">\n</span><span class="s2">&lt;/|thinking|&gt;</span><span class="se">\n\n</span><span class="si">{</span><span class="n">answer</span><span class="si">}</span><span class="s2">&quot;</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">assistant_content</span> <span class="o">=</span> <span class="n">answer</span>
+    
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">question</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">assistant_content</span><span class="p">}</span>
+    <span class="p">]</span>
+
+<span class="c1"># Example usage</span>
+<span class="n">math_example</span> <span class="o">=</span> <span class="n">create_thinking_example</span><span class="p">(</span>
+    <span class="n">question</span><span class="o">=</span><span class="s2">&quot;What is the derivative of x²?&quot;</span><span class="p">,</span>
+    <span class="n">answer</span><span class="o">=</span><span class="s2">&quot;The derivative of x² is 2x&quot;</span><span class="p">,</span>
+    <span class="n">reasoning</span><span class="o">=</span><span class="s2">&quot;Using the power rule: d/dx(x^n) = n·x^(n-1)</span><span class="se">\n</span><span class="s2">For x²: n=2, so d/dx(x²) = 2·x^(2-1) = 2x&quot;</span>
+<span class="p">)</span>
+</code></pre>
+<h2 id="tool-usage-and-function-calling">工具使用与 Function Calling</h2>
+<p>现代 Chat Templates 支持工具使用和 function calling。下面介绍如何在 SmolLM3 中使用工具：</p>
+<h3 id="defining-tools">定义工具</h3>
+<pre><code class="language-python"><span class="c1"># Define available tools</span>
+<span class="n">tools</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span>
+        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;function&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;function&quot;</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;get_weather&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Get the current weather for a location&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;parameters&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">&quot;location&quot;</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;The city and state, e.g. San Francisco, CA&quot;</span>
+                    <span class="p">},</span>
+                    <span class="s2">&quot;unit&quot;</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;enum&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;celsius&quot;</span><span class="p">,</span> <span class="s2">&quot;fahrenheit&quot;</span><span class="p">],</span>
+                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;The temperature unit&quot;</span>
+                    <span class="p">}</span>
+                <span class="p">},</span>
+                <span class="s2">&quot;required&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;location&quot;</span><span class="p">]</span>
+            <span class="p">}</span>
+        <span class="p">}</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;function&quot;</span><span class="p">,</span> 
+        <span class="s2">&quot;function&quot;</span><span class="p">:</span> <span class="p">{</span>
+            <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;calculate&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Perform mathematical calculations&quot;</span><span class="p">,</span>
+            <span class="s2">&quot;parameters&quot;</span><span class="p">:</span> <span class="p">{</span>
+                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;object&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;properties&quot;</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">&quot;expression&quot;</span><span class="p">:</span> <span class="p">{</span>
+                        <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;string&quot;</span><span class="p">,</span>
+                        <span class="s2">&quot;description&quot;</span><span class="p">:</span> <span class="s2">&quot;Mathematical expression to evaluate&quot;</span>
+                    <span class="p">}</span>
+                <span class="p">},</span>
+                <span class="s2">&quot;required&quot;</span><span class="p">:</span> <span class="p">[</span><span class="s2">&quot;expression&quot;</span><span class="p">]</span>
+            <span class="p">}</span>
+        <span class="p">}</span>
+    <span class="p">}</span>
+<span class="p">]</span>
+</code></pre>
+<h3 id="chat-templates-with-tools">带有工具的 Chat Templates</h3>
+<pre><code class="language-python"><span class="c1"># Conversation with tool usage</span>
+<span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a helpful assistant with access to tools.&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What&#39;s the weather like in Paris?&quot;</span><span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> 
+        <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;I&#39;ll check the weather in Paris for you.&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;tool_calls&quot;</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span>
+                <span class="s2">&quot;id&quot;</span><span class="p">:</span> <span class="s2">&quot;call_1&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;type&quot;</span><span class="p">:</span> <span class="s2">&quot;function&quot;</span><span class="p">,</span>
+                <span class="s2">&quot;function&quot;</span><span class="p">:</span> <span class="p">{</span>
+                    <span class="s2">&quot;name&quot;</span><span class="p">:</span> <span class="s2">&quot;get_weather&quot;</span><span class="p">,</span>
+                    <span class="s2">&quot;arguments&quot;</span><span class="p">:</span> <span class="s1">&#39;{&quot;location&quot;: &quot;Paris, France&quot;, &quot;unit&quot;: &quot;celsius&quot;}&#39;</span>
+                <span class="p">}</span>
+            <span class="p">}</span>
+        <span class="p">]</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;tool&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;tool_call_id&quot;</span><span class="p">:</span> <span class="s2">&quot;call_1&quot;</span><span class="p">,</span> 
+        <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s1">&#39;{&quot;temperature&quot;: 22, &quot;condition&quot;: &quot;sunny&quot;, &quot;humidity&quot;: 60}&#39;</span>
+    <span class="p">},</span>
+    <span class="p">{</span>
+        <span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+        <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;The weather in Paris is currently sunny with a temperature of 22°C and 60</span><span class="si">% hu</span><span class="s2">midity. It&#39;s a beautiful day!&quot;</span>
+    <span class="p">}</span>
+<span class="p">]</span>
+
+<span class="c1"># Apply chat template with tools</span>
+<span class="n">formatted_with_tools</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">messages</span><span class="p">,</span>
+    <span class="n">tools</span><span class="o">=</span><span class="n">tools</span><span class="p">,</span>
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Chat template with tools:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">formatted_with_tools</span><span class="p">)</span>
+</code></pre>
+<p>应用支持工具的 Chat Template 后，输出如下：</p>
+<pre><code class="language-xml">Chat<span class="w"> </span>template<span class="w"> </span>with<span class="w"> </span>tools:
+<span class="err">&lt;</span>|im_start|&gt;system
+##<span class="w"> </span>Metadata
+
+Knowledge<span class="w"> </span>Cutoff<span class="w"> </span>Date:<span class="w"> </span>June<span class="w"> </span>2025
+Today<span class="w"> </span>Date:<span class="w"> </span>01<span class="w"> </span>September<span class="w"> </span>2025
+Reasoning<span class="w"> </span>Mode:<span class="w"> </span>/think
+
+##<span class="w"> </span>Custom<span class="w"> </span>Instructions
+
+You<span class="w"> </span>are<span class="w"> </span>a<span class="w"> </span>helpful<span class="w"> </span>assistant<span class="w"> </span>with<span class="w"> </span>access<span class="w"> </span>to<span class="w"> </span>tools.
+
+###<span class="w"> </span>Tools
+
+You<span class="w"> </span>may<span class="w"> </span>call<span class="w"> </span>one<span class="w"> </span>or<span class="w"> </span>more<span class="w"> </span>functions<span class="w"> </span>to<span class="w"> </span>assist<span class="w"> </span>with<span class="w"> </span>the<span class="w"> </span>user<span class="w"> </span>query.
+You<span class="w"> </span>are<span class="w"> </span>provided<span class="w"> </span>with<span class="w"> </span>function<span class="w"> </span>signatures<span class="w"> </span>within<span class="w"> </span><span class="nt">&lt;tools&gt;&lt;/tools&gt;</span><span class="w"> </span>XML<span class="w"> </span>tags:
+
+<span class="nt">&lt;tools&gt;</span>
+{&#39;type&#39;:<span class="w"> </span>&#39;function&#39;,<span class="w"> </span>&#39;function&#39;:<span class="w"> </span>{&#39;name&#39;:<span class="w"> </span>&#39;get_weather&#39;,<span class="w"> </span>&#39;description&#39;:<span class="w"> </span>&#39;Get<span class="w"> </span>the<span class="w"> </span>current<span class="w"> </span>weather<span class="w"> </span>for<span class="w"> </span>a<span class="w"> </span>location&#39;,<span class="w"> </span>&#39;parameters&#39;:<span class="w"> </span>{&#39;type&#39;:<span class="w"> </span>&#39;object&#39;,<span class="w"> </span>&#39;properties&#39;:<span class="w"> </span>{&#39;location&#39;:<span class="w"> </span>{&#39;type&#39;:<span class="w"> </span>&#39;string&#39;,<span class="w"> </span>&#39;description&#39;:<span class="w"> </span>&#39;The<span class="w"> </span>city<span class="w"> </span>and<span class="w"> </span>state,<span class="w"> </span>e.g.<span class="w"> </span>San<span class="w"> </span>Francisco,<span class="w"> </span>CA&#39;},<span class="w"> </span>&#39;unit&#39;:<span class="w"> </span>{&#39;type&#39;:<span class="w"> </span>&#39;string&#39;,<span class="w"> </span>&#39;enum&#39;:<span class="w"> </span>[&#39;celsius&#39;,<span class="w"> </span>&#39;fahrenheit&#39;],<span class="w"> </span>&#39;description&#39;:<span class="w"> </span>&#39;The<span class="w"> </span>temperature<span class="w"> </span>unit&#39;}},<span class="w"> </span>&#39;required&#39;:<span class="w"> </span>[&#39;location&#39;]}}}
+{&#39;type&#39;:<span class="w"> </span>&#39;function&#39;,<span class="w"> </span>&#39;function&#39;:<span class="w"> </span>{&#39;name&#39;:<span class="w"> </span>&#39;calculate&#39;,<span class="w"> </span>&#39;description&#39;:<span class="w"> </span>&#39;Perform<span class="w"> </span>mathematical<span class="w"> </span>calculations&#39;,<span class="w"> </span>&#39;parameters&#39;:<span class="w"> </span>{&#39;type&#39;:<span class="w"> </span>&#39;object&#39;,<span class="w"> </span>&#39;properties&#39;:<span class="w"> </span>{&#39;expression&#39;:<span class="w"> </span>{&#39;type&#39;:<span class="w"> </span>&#39;string&#39;,<span class="w"> </span>&#39;description&#39;:<span class="w"> </span>&#39;Mathematical<span class="w"> </span>expression<span class="w"> </span>to<span class="w"> </span>evaluate&#39;}},<span class="w"> </span>&#39;required&#39;:<span class="w"> </span>[&#39;expression&#39;]}}}
+<span class="nt">&lt;/tools&gt;</span>
+
+For<span class="w"> </span>each<span class="w"> </span>function<span class="w"> </span>call,<span class="w"> </span>return<span class="w"> </span>a<span class="w"> </span>json<span class="w"> </span>object<span class="w"> </span>with<span class="w"> </span>function<span class="w"> </span>name<span class="w"> </span>and<span class="w"> </span>arguments<span class="w"> </span>within<span class="w"> </span><span class="nt">&lt;tool_call&gt;&lt;/tool_call&gt;</span><span class="w"> </span>XML<span class="w"> </span>tags:
+<span class="nt">&lt;tool_call&gt;</span>
+{&quot;name&quot;:<span class="w"> </span><span class="nt">&lt;function-name&gt;</span>,<span class="w"> </span>&quot;arguments&quot;:<span class="w"> </span><span class="nt">&lt;args-json-object&gt;</span>}
+...
+{&quot;temperature&quot;:<span class="w"> </span>22,<span class="w"> </span>&quot;condition&quot;:<span class="w"> </span>&quot;sunny&quot;,<span class="w"> </span>&quot;humidity&quot;:<span class="w"> </span>60}<span class="err">&lt;</span>|im_end|&gt;
+<span class="err">&lt;</span>|im_start|&gt;assistant
+The<span class="w"> </span>weather<span class="w"> </span>in<span class="w"> </span>Paris<span class="w"> </span>is<span class="w"> </span>currently<span class="w"> </span>sunny<span class="w"> </span>with<span class="w"> </span>a<span class="w"> </span>temperature<span class="w"> </span>of<span class="w"> </span>22°C<span class="w"> </span>and<span class="w"> </span>60%<span class="w"> </span>humidity.<span class="w"> </span>It&#39;s<span class="w"> </span>a<span class="w"> </span>beautiful<span class="w"> </span>day!<span class="err">&lt;</span>|im_end|&gt;
+</code></pre>
+<h3 id="training-with-tool-usage">训练模型使用工具</h3>
+<pre><code class="language-python"><span class="k">def</span><span class="w"> </span><span class="nf">format_tool_dataset</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Format dataset with tool usage for training&quot;&quot;&quot;</span>
+    <span class="n">formatted_texts</span> <span class="o">=</span> <span class="p">[]</span>
+    
+    <span class="k">for</span> <span class="n">messages</span><span class="p">,</span> <span class="n">tools</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">&quot;messages&quot;</span><span class="p">],</span> <span class="n">examples</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">&quot;tools&quot;</span><span class="p">,</span> <span class="p">[</span><span class="kc">None</span><span class="p">]</span> <span class="o">*</span> <span class="nb">len</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">&quot;messages&quot;</span><span class="p">]))):</span>
+        <span class="n">formatted_text</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+            <span class="n">messages</span><span class="p">,</span>
+            <span class="n">tools</span><span class="o">=</span><span class="n">tools</span><span class="p">,</span>
+            <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+            <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span>
+        <span class="p">)</span>
+        <span class="n">formatted_texts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">formatted_text</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="n">formatted_texts</span><span class="p">}</span>
+</code></pre>
+<h2 id="advanced-template-customization">进阶模板定制</h2>
+<p>在较复杂的场景中，你可能需要定制 Chat Templates，或深入了解其工作方式：</p>
+<h3 id="inspecting-a-model-s-chat-template">检查模型的 Chat Template</h3>
+<pre><code class="language-python"><span class="c1"># View the actual template</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;SmolLM3 Chat Template:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">chat_template</span><span class="p">)</span>
+
+<span class="c1"># See what special tokens are used</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Special tokens:&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;BOS: </span><span class="si">{</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">bos_token</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;EOS: </span><span class="si">{</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">eos_token</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;UNK: </span><span class="si">{</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">unk_token</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;PAD: </span><span class="si">{</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">pad_token</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Check for custom tokens</span>
+<span class="n">special_tokens</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">special_tokens_map</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">token</span> <span class="ow">in</span> <span class="n">special_tokens</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">token</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<h3 id="custom-template-creation">创建自定义模板</h3>
+<pre><code class="language-python"><span class="c1"># Create a custom template (advanced users only)</span>
+<span class="n">custom_template</span> <span class="o">=</span> <span class="s2">&quot;&quot;&quot;</span>
+<span class="s2">{</span><span class="si">%- f</span><span class="s2">or message in messages %}</span>
+<span class="s2">    {</span><span class="si">%- i</span><span class="s2">f message[&#39;role&#39;] == &#39;system&#39; %}</span>
+<span class="s2">        {</span><span class="si">%- s</span><span class="s2">et system_message = message[&#39;content&#39;] %}</span>
+<span class="s2">    {</span><span class="si">%- e</span><span class="s2">ndif %}</span>
+<span class="s2">{</span><span class="si">%- e</span><span class="s2">ndfor %}</span>
+<span class="s2">{</span><span class="si">%- i</span><span class="s2">f system_message is defined %}</span>
+<span class="s2">&lt;|system|&gt;{{ system_message }}&lt;|end|&gt;</span>
+<span class="s2">{</span><span class="si">%- e</span><span class="s2">ndif %}</span>
+<span class="s2">{</span><span class="si">%- f</span><span class="s2">or message in messages %}</span>
+<span class="s2">    {</span><span class="si">%- i</span><span class="s2">f message[&#39;role&#39;] == &#39;user&#39; %}</span>
+<span class="s2">&lt;|user|&gt;{{ message[&#39;content&#39;] }}&lt;|end|&gt;</span>
+<span class="s2">    {</span><span class="si">%- e</span><span class="s2">lif message[&#39;role&#39;] == &#39;assistant&#39; %}</span>
+<span class="s2">&lt;|assistant|&gt;{{ message[&#39;content&#39;] }}&lt;|end|&gt;</span>
+<span class="s2">    {</span><span class="si">%- e</span><span class="s2">ndif %}</span>
+<span class="s2">{</span><span class="si">%- e</span><span class="s2">ndfor %}</span>
+<span class="s2">{</span><span class="si">%- i</span><span class="s2">f add_generation_prompt %}</span>
+<span class="s2">&lt;|assistant|&gt;</span>
+<span class="s2">{</span><span class="si">%- e</span><span class="s2">ndif %}</span>
+<span class="s2">&quot;&quot;&quot;</span>
+
+<span class="c1"># Apply custom template (be very careful with this!)</span>
+<span class="c1"># tokenizer.chat_template = custom_template</span>
+</code></pre>
+<h3 id="template-debugging">调试模板</h3>
+<pre><code class="language-python"><span class="k">def</span><span class="w"> </span><span class="nf">debug_chat_template</span><span class="p">(</span><span class="n">messages</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Debug chat template application&quot;&quot;&quot;</span>
+    
+    <span class="c1"># Apply template</span>
+    <span class="n">formatted</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+        <span class="n">messages</span><span class="p">,</span> 
+        <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+        <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    
+    <span class="c1"># Tokenize and decode to see actual tokens</span>
+    <span class="n">tokens</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">formatted</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== TEMPLATE DEBUG ===&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Input messages: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Formatted length: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">formatted</span><span class="p">)</span><span class="si">}</span><span class="s2"> chars&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Token count: </span><span class="si">{</span><span class="n">tokens</span><span class="p">[</span><span class="s1">&#39;input_ids&#39;</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Formatted text:&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="nb">repr</span><span class="p">(</span><span class="n">formatted</span><span class="p">))</span>  <span class="c1"># Shows escape characters</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Tokens:&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">tokens</span><span class="p">[</span><span class="s1">&#39;input_ids&#39;</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">tolist</span><span class="p">()[:</span><span class="mi">20</span><span class="p">],</span> <span class="s2">&quot;...&quot;</span><span class="p">)</span>  <span class="c1"># First 20 tokens</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">Decoded tokens:&quot;</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">token_id</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">tokens</span><span class="p">[</span><span class="s1">&#39;input_ids&#39;</span><span class="p">][</span><span class="mi">0</span><span class="p">][:</span><span class="mi">20</span><span class="p">]):</span>
+        <span class="n">token</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">decode</span><span class="p">([</span><span class="n">token_id</span><span class="p">])</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">i</span><span class="si">:</span><span class="s2">2d</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">token_id</span><span class="si">:</span><span class="s2">5d</span><span class="si">}</span><span class="s2"> -&gt; </span><span class="si">{</span><span class="nb">repr</span><span class="p">(</span><span class="n">token</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Example usage</span>
+<span class="n">debug_messages</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Hello!&quot;</span><span class="p">},</span>
+    <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Hi there!&quot;</span><span class="p">}</span>
+<span class="p">]</span>
+
+<span class="n">debug_chat_template</span><span class="p">(</span><span class="n">debug_messages</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">)</span>
+</code></pre>
+<h2 id="key-takeaways">要点回顾</h2>
+<p>熟悉 Chat Templates 对有效进行 Instruction Tuning 至关重要。请记住以下要点：</p>
+<h3 id="core-concepts">核心概念</h3>
+<ol>
+<li><strong>模板一致性</strong>：训练和 inference 始终使用相同的模板格式。格式不匹配可能明显降低性能</li>
+<li><strong>Generation Prompts</strong>：Inference 使用 <code>add_generation_prompt=True</code>，准备训练数据时设为 <code>False</code></li>
+<li><strong>角色结构</strong>：明确的角色定义（<code>system</code>、<code>user</code>、<code>assistant</code>、<code>tool</code>）帮助模型理解对话流程</li>
+<li><strong>上下文管理</strong>：通过管理对话历史，有效利用 SmolLM3 的扩展 context window（上下文窗口）</li>
+<li><strong>Special Token 的处理</strong>：由模板处理 special token，避免手动添加</li>
+</ol>
+<h3 id="advanced-features">进阶功能</h3>
+<ol start="6">
+<li><strong>两种 Reasoning 模式</strong>：对于需要逐步分析的复杂问题，使用 <code>&lt;|thinking|&gt;</code> 标记</li>
+<li><strong>消息续写</strong>：生成结构化输出或预填回答时，使用 <code>continue_final_message=True</code></li>
+<li><strong>工具集成</strong>：现代模板支持 function calling 和工具使用，从而扩展模型的能力</li>
+<li><strong>Pipeline 自动化</strong>：文本生成 pipeline 会自动处理模板，适合生产使用</li>
+<li><strong>多 Dataset 训练</strong>：先统一各 dataset 的格式，再合并训练</li>
+</ol>
+<h3 id="training-best-practices">训练实践</h3>
+<ol start="11">
+<li><strong>Dataset 准备</strong>：为训练应用模板时，使用 <code>add_generation_prompt=False</code> 和 <code>add_special_tokens=False</code></li>
+<li><strong>质量控制</strong>：充分调试模板，确保格式正确</li>
+<li><strong>性能监测</strong>：模板用法错误会明显影响模型性能</li>
+<li><strong>Multimodal（多模态）支持</strong>：适当调整模板后，可以用于视觉和音频模型</li>
+</ol>
+<h3 id="common-pitfalls-to-avoid">应避免的常见问题</h3>
+<ul>
+<li>模板不匹配：使用与模型训练时不同的模板。</li>
+<li>Special token 重复：模板已经包含 special token 时又手动添加。</li>
+<li>缺少 system messages：提供的上下文不足，导致模型行为不一致。</li>
+<li>格式不一致：在同一个 dataset 中混用不同的对话格式。</li>
+<li>Generation prompt 配置有误：<code>add_generation_prompt</code> 的设置与使用场景不符。</li>
+<li>忽略工具语法：工具调用或响应的格式不正确。</li>
+<li>超出上下文限制：长对话的 token 数量超出模型上限。</li>
+</ul>
+<h3 id="production-considerations">生产环境注意事项</h3>
+<ul>
+<li>使用 pipeline：采用自动化 pipeline，在生产环境中统一应用模板。</li>
+<li>错误处理：校验消息格式和角色顺序。</li>
+<li>性能优化：反复使用同样的内容时，尽可能缓存格式化结果。</li>
+<li>监控：跟踪模板应用的成功率和格式一致性。</li>
+<li>版本控制：同时记录模板版本和模型版本，确保可复现。</li>
+</ul>
+<h2 id="beyond-basic-templates-advanced-topics">进阶主题</h2>
+<p>本指南介绍了基础内容。Chat Templates 还支持许多进阶功能：</p>
+<ul>
+<li>Multimodal 模板：处理对话中的图像、音频和视频。</li>
+<li>文档集成：纳入外部文档与知识库。</li>
+<li>创建自定义模板：为特定领域的应用编写专用模板。</li>
+<li>模板优化：针对高吞吐量应用优化性能。</li>
+</ul>
+<p>关于这些进阶主题，详见下方的专项文档。</p>
+<h2 id="next-steps">下一节</h2>
+<p>掌握 Chat Templates 后，就可以开始学习 Supervised Fine-Tuning。接下来将使用这些模板在自定义 dataset 上训练 SmolLM3。</p>
+<p><a href="../../unit1/3/">下一节：Supervised Fine-Tuning</a></p>
+<h2 id="comprehensive-resources-and-further-reading">参考资料与延伸阅读</h2>
+<h3 id="official-documentation">官方文档</h3>
+<ul>
+<li><a href="https://huggingface.co/docs/transformers/v4.49.0/chat_template_basics">Chat Templates 入门</a>：基本概念与用法</li>
+<li><a href="https://huggingface.co/docs/transformers/v4.49.0/chat_template_multimodal">Multimodal Chat Templates</a>：视觉与音频集成</li>
+<li><a href="https://huggingface.co/docs/transformers/v4.49.0/chat_template_tools_and_documents">工具和文档</a>：function calling 与文档集成</li>
+<li><a href="https://huggingface.co/docs/transformers/v4.49.0/chat_template_advanced">进阶用法</a>：自定义模板与优化</li>
+</ul>
+<h3 id="model-and-dataset-resources">模型和 Dataset 资源</h3>
+<ul>
+<li><a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B">SmolLM3 Model Card</a>：官方模型文档和使用示例</li>
+<li><a href="https://huggingface.co/datasets/HuggingFaceTB/smoltalk2">SmolTalk2 Dataset</a>：SmolLM3 的训练 dataset，含模板示例</li>
+<li><a href="https://huggingface.co/docs/trl">TRL 文档</a>：集成 Chat Templates 的训练框架</li>
+</ul>
+<h3 id="technical-references">技术参考</h3>
+<ul>
+<li><a href="https://huggingface.co/docs/transformers/main/en/internal/tokenization_utils#transformers.PreTrainedTokenizerBase.apply_chat_template">Transformers Chat Templating API</a>：完整 API 参考</li>
+<li><a href="https://jinja.palletsprojects.com/">Jinja2 模板引擎</a>：模板语法与进阶功能</li>
+<li><a href="https://platform.openai.com/docs/guides/text-generation/chat-completions-api">OpenAI Chat Completions API</a>：行业通用的消息格式</li>
+</ul>
+<h3 id="community-resources">社区资源</h3>
+<ul>
+<li><a href="https://discuss.huggingface.co/">Hugging Face 论坛</a>：社区讨论与问题排查</li>
+<li><a href="https://discord.gg/UrrTSsSyjb">Discord 服务器</a>：实时求助与社区交流</li>
+<li><a href="https://github.com/huggingface/transformers/issues">GitHub Issues</a>：报告错误和提交功能请求</li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/2.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/1/"><small>上一节</small>Instruction Tuning 入门</a><a href="../../unit1/3/"><small>下一节</small>Supervised Fine-Tuning</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#base-models-vs-instruct-models">Base Model 与 Instruct Model 的区别</a><a class="h3" href="#the-transformation-process">从 Base Model 到 Instruct Model</a><a class="h2" href="#pipeline-usage-automated-chat-processing">使用 Pipeline 自动处理对话</a><a class="h3" href="#advanced-pipeline-usage">Pipeline 的进阶用法</a><a class="h2" href="#understanding-smollm3-s-chat-template">理解 SmolLM3 的 Chat Template</a><a class="h3" href="#chatml-format-structure">ChatML 的格式结构</a><a class="h3" href="#dual-mode-reasoning-support">支持两种 Reasoning 模式</a><a class="h2" href="#working-with-smollm3-chat-templates-in-code">在代码中使用 SmolLM3 Chat Templates</a><a class="h3" href="#understanding-the-message-structure">理解消息结构</a><a class="h2" href="#system-messages-setting-the-context">使用 System Messages 设置上下文</a><a class="h2" href="#multi-turn-conversations">多轮对话</a><a class="h2" href="#generation-prompts-controlling-model-behavior">使用 Generation Prompts 控制模型行为</a><a class="h3" href="#understanding-add_generation_prompt">理解 add_generation_prompt</a><a class="h3" href="#when-to-use-generation-prompts">何时使用 Generation Prompts</a><a class="h2" href="#continuing-final-messages-advanced-response-control">续写最后一条消息</a><a class="h3" href="#basic-example">基本示例</a><a class="h3" href="#practical-applications">实际应用</a><a class="h3" href="#important-notes">注意事项</a><a class="h2" href="#working-with-reasoning-mode">使用 Reasoning 模式</a><a class="h3" href="#standard-vs-thinking-mode">标准模式与思考模式</a><a class="h3" href="#training-with-thinking-mode">使用思考模式进行训练</a><a class="h2" href="#tool-usage-and-function-calling">工具使用与 Function Calling</a><a class="h3" href="#defining-tools">定义工具</a><a class="h3" href="#chat-templates-with-tools">带有工具的 Chat Templates</a><a class="h3" href="#training-with-tool-usage">训练模型使用工具</a><a class="h2" href="#advanced-template-customization">进阶模板定制</a><a class="h3" href="#inspecting-a-model-s-chat-template">检查模型的 Chat Template</a><a class="h3" href="#custom-template-creation">创建自定义模板</a><a class="h3" href="#template-debugging">调试模板</a><a class="h2" href="#key-takeaways">要点回顾</a><a class="h3" href="#core-concepts">核心概念</a><a class="h3" href="#advanced-features">进阶功能</a><a class="h3" href="#training-best-practices">训练实践</a><a class="h3" href="#common-pitfalls-to-avoid">应避免的常见问题</a><a class="h3" href="#production-considerations">生产环境注意事项</a><a class="h2" href="#beyond-basic-templates-advanced-topics">进阶主题</a><a class="h2" href="#next-steps">下一节</a><a class="h2" href="#comprehensive-resources-and-further-reading">参考资料与延伸阅读</a><a class="h3" href="#official-documentation">官方文档</a><a class="h3" href="#model-and-dataset-resources">模型和 Dataset 资源</a><a class="h3" href="#technical-references">技术参考</a><a class="h3" href="#community-resources">社区资源</a></aside></div>
+</body></html>

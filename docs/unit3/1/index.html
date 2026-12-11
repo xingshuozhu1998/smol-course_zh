@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Vision Language Model 简介 · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit3/1/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit3/1">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details open><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/" aria-current="page">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">3. Vision Language Models</div><article><h1 id="introduction-to-vision-language-models">Vision Language Model 简介</h1>
+<p>Vision Language Models（VLM，视觉语言模型）可以同时理解图像和文本，因此能够完成 Image Captioning（图像描述生成）、Visual Question Answering（视觉问答）和 Multimodal Reasoning（多模态推理）等任务。和 LLM（大型语言模型）一样，VLM 的训练目标也是预测下一个 token（模型处理的基本单位），同时具备处理视觉信息的能力。例如，<a href="https://huggingface.co/HuggingFaceTB/SmolVLM2-2.2B-Base"><code>HuggingFaceTB/SmolVLM2-2.2B-Base</code></a> 是一个基础 VLM，<a href="https://huggingface.co/HuggingFaceTB/SmolVLM2-2.2B-Instruct"><code>HuggingFaceTB/SmolVLM2-2.2B-Instruct</code></a> 则经过 Instruction Tuning（指令微调），适合与用户进行对话。</p>
+<p>本单元将介绍这些模型的构成和工作原理，并重点讲解如何在自己的项目中使用和调整它们。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>学完本单元后，你将运用前几个单元学过的方法（例如 SFT）来微调一个 VLM。和往常一样，本单元<em>内容精简，学起来也快</em>！</p>
+<p>如果你想深入学习 Computer Vision（计算机视觉），可以阅读<a href="https://huggingface.co/learn/computer-vision-course">社区计算机视觉课程</a>。</p>
+<p>完成本单元和作业后，别忘了通过<a href="https://huggingface.co/spaces/smol-course/unit_4_quiz">测验</a>检验学习成果！</p>
+</blockquote>
+<h2 id="what-are-vision-language-models">什么是 Vision Language Model？</h2>
+<p>VLM 同时处理图像和文本，可以完成 Image Captioning、Visual Question Answering 和 Multimodal Reasoning 等任务。</p>
+<p>典型的 VLM 架构包含三个部分。Image Encoder（图像编码器）提取视觉特征，Projection Layer（投影层）对齐视觉和文本表示，Language Model（语言模型）处理或生成文本。这种架构让模型能够建立视觉元素与语言概念之间的联系。</p>
+<p>VLM 可以按用途采用不同配置。基础模型处理通用视觉语言任务，针对聊天优化的版本支持对话。一些模型还包含额外的组件，用于将预测与视觉证据关联起来，或专门处理 Object Detection（目标检测）等任务。</p>
+<h2 id="latest-trends">发展趋势</h2>
+<p>将视觉能力加入语言模型后，出现了以下发展方向。</p>
+<ul>
+<li>
+<p><strong>Reasoning-focused VLMs（侧重推理的 VLM）</strong> 利用视觉输入解决复杂问题。</p>
+</li>
+<li>
+<p><strong>Specialized VLMs（专用 VLM）</strong> 专注于 Object Detection、Segmentation（分割）或 Document Understanding（文档理解）等任务。</p>
+</li>
+<li>
+<p><strong>Vision-Language-Action Models（视觉语言动作模型）</strong> 为机器人生成可执行的动作。</p>
+</li>
+<li>
+<p><strong>Agentic VLMs（具备智能体能力的 VLM）</strong> 支持复杂工作流，例如围绕文档开展对话，或根据屏幕截图与计算机交互。</p>
+</li>
+<li>
+<p><strong>Any-to-any Models（支持任意模态转换的模型）</strong> 将输入和输出扩展到文本、图像、音频、视频等多种模态。</p>
+</li>
+</ul>
+<h2 id="adapting-vision-language-models-for-specific-needs">让 Vision Language Model 适应特定需求</h2>
+<p>微调 VLM，就是让预训练模型适应你的数据集或任务。前面介绍的 <a href="../../unit1/1/">Supervised Fine-Tuning（SFT，监督微调）</a>和 <a href="../../unit2/1/">Preference Alignment（偏好对齐）</a>等方法同样适用于这里。</p>
+<p>微调 VLM 的核心工具和方法与 LLM 类似，但还需要解决一些额外问题。一项关键问题是<strong>数据表示</strong>。你需要妥善准备图像，让模型能有效结合视觉与文本信息。另一项因素是<strong>模型规模</strong>。VLM 往往比 LLM 大得多，因此训练效率至关重要。</p>
+<p>为了让训练可行并控制成本，可以采用<a href="../../unit1/3a/">第 1 单元</a>介绍的 <strong>Quantization（量化）</strong> 和 <strong>PEFT（Parameter-Efficient Fine-Tuning，参数高效微调）</strong>。这些方法降低了微调所需的资源，让更多用户可以调整和试用功能强大的 VLM。</p>
+<h2 id="evaluating-vision-language-models">评估 Vision Language Model</h2>
+<p>如<a href="../../unit2/1/">第 2 单元</a>所述，评估是开发和生产阶段的关键步骤。
+VLM 也遵循这一原则。开发期间，需要用 Benchmark（基准测试）了解模型的能力与局限。部署后，需要在真实场景中测试，以确认模型可靠且实用。</p>
+<p>常用的<strong>通用 Benchmark</strong> 包括以下几种。</p>
+<ul>
+<li><strong><a href="https://huggingface.co/datasets/MMMU/MMMU">MMMU</a> 和 <a href="https://huggingface.co/datasets/MMMU/MMMU_Pro">MMMU-Pro</a></strong> 是大型多学科 Benchmark，要求模型在艺术、科学和工程等领域进行推理。</li>
+<li><strong><a href="https://huggingface.co/spaces/opencompass/MMBench">MMBench</a></strong> 包含 3,000 多道单选题，用于测试 OCR（Optical Character Recognition，光学字符识别）、定位和推理等能力。</li>
+<li><strong><a href="https://huggingface.co/datasets/OpenGVLab/MMT-Bench">MMT-Bench</a></strong> 侧重专家级多模态任务，包括识别、定位、推理和规划。</li>
+</ul>
+<p>以下<strong>专用 Benchmark</strong> 用于测试特定领域的能力。</p>
+<ul>
+<li><strong><a href="https://huggingface.co/datasets/AI4Math/MathVista">MathVista</a></strong> 评估结合图像进行数学推理的能力。</li>
+<li><strong><a href="https://huggingface.co/datasets/lmms-lab/ai2d">AI2D</a></strong> 侧重图表理解。</li>
+<li><strong><a href="https://huggingface.co/datasets/derek-thomas/ScienceQA">ScienceQA</a></strong> 测试科学问答能力。</li>
+<li><strong><a href="https://huggingface.co/datasets/ling99/OCRBench_v2">OCRBench</a></strong> 评估文档理解和 OCR 能力。</li>
+</ul>
+<p>如需<strong>简化评估流程</strong>，可以使用 <strong><a href="https://huggingface.co/spaces/opencompass/open_vlm_leaderboard">OpenVLM Leaderboard</a></strong> 提供的工具包，通过单条命令在多个 Benchmark 上评估 VLM。</p>
+<h2 id="what-you-ll-build">本单元的学习成果</h2>
+<p>学完本单元后，你将能够完成以下操作。</p>
+<ul>
+<li>使用 🤗 Transformers 库调用 VLM</li>
+<li>理解 VLM 的 Chat Template（对话模板）和对话格式</li>
+<li>在自己的数据集上微调 SmolVLM</li>
+<li>通过代码和 CLI（命令行界面）运行训练流程</li>
+</ul>
+<p>接下来开始学习 Vision Language Model。</p>
+<h2 id="references">参考资料</h2>
+<ul>
+<li><a href="https://huggingface.co/blog/vlms-2025">Vision Language Models 的进展</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_trl">使用 Hugging Face 生态中的 TRL 微调 Vision Language Model（Qwen2-VL-7B）</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_smol_vlm_sft_trl">在消费级 GPU 上使用 TRL 微调 SmolVLM</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_dpo_smolvlm_instruct">在消费级 GPU 上使用 TRL 通过 Direct Preference Optimization（DPO，直接偏好优化）微调 SmolVLM</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_object_detection_grounding">使用 TRL 微调 VLM，让模型在 Object Detection 中定位目标</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_mpo">使用 TRL 通过 MPO 微调 Vision Language Model</a></li>
+<li><a href="https://huggingface.co/learn/cookbook/fine_tuning_vlm_grpo_trl">使用 TRL 通过 GRPO 对 VLM 进行后训练，提升推理能力</a></li>
+<li><a href="https://huggingface.co/blog/dpo_vlm">使用 TRL 对 Vision Language Model 进行 Preference Optimization（偏好优化）</a></li>
+<li><a href="https://huggingface.co/blog/vlms">Vision Language Model 详解</a></li>
+<li><a href="https://huggingface.co/blog/smolvlm">SmolVLM，小巧而强大的 Vision Language Model</a></li>
+<li><a href="https://huggingface.co/HuggingFaceTB/SmolVLM2-2.2B-Instruct">SmolVLM2-2.2B-Instruct</a></li>
+<li><a href="https://huggingface.co/papers/2103.00020">CLIP，从自然语言监督中学习可迁移的视觉模型</a></li>
+<li><a href="https://huggingface.co/papers/2107.07651">先对齐再融合，使用 Momentum Distillation（动量蒸馏）学习视觉与语言表示</a></li>
+<li><a href="https://huggingface.co/spaces/sergiopaniego/vlm_object_understanding">使用 Vision Language Model 理解物体的演示 Space</a></li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit3/1.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit2/4/"><small>上一节</small>DPO 动手实践</a><a href="../../unit3/2/"><small>下一节</small>使用预训练 VLM</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#what-are-vision-language-models">什么是 Vision Language Model？</a><a class="h2" href="#latest-trends">发展趋势</a><a class="h2" href="#adapting-vision-language-models-for-specific-needs">让 Vision Language Model 适应特定需求</a><a class="h2" href="#evaluating-vision-language-models">评估 Vision Language Model</a><a class="h2" href="#what-you-ll-build">本单元的学习成果</a><a class="h2" href="#references">参考资料</a></aside></div>
+</body></html>

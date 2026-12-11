@@ -1,0 +1,1215 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>实践练习：对 SmolLM3 进行 Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/4/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/4">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/" aria-current="page">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="hands-on-exercises-fine-tuning-smollm3">实践练习：对 SmolLM3 进行 Fine-Tuning</h1>
+<aside class="notebooks"><a href="https://colab.research.google.com/github/huggingface/smol-course/blob/main/notebooks/1/4.ipynb">Google Colab · 英文原版</a> <a href="https://colab.research.google.com/github/xingshuozhu1998/smol-course_zh/blob/main/notebooks/zh/1/4.ipynb">Google Colab · 中文 notebook</a></aside>
+<p>欢迎来到实践部分！你将用 SmolLM3 应用前面学过的 Chat Templates 和 Supervised Fine-Tuning。这些练习涵盖从基础概念到高级技术的内容，帮助你积累 Instruction Tuning 的实际经验。</p>
+<h2 id="learning-objectives">学习目标</h2>
+<p>完成这些练习后，你将能够：</p>
+<ul>
+<li>熟练使用 SmolLM3 的 Chat Template 系统</li>
+<li>使用 Python API 和 CLI 工具在真实 dataset（数据集）上对 SmolLM3 进行 fine-tuning</li>
+<li>使用原模型训练时采用的 SmolTalk2 dataset</li>
+<li>比较 base model（基础模型）与 fine-tuned model（微调后的模型）的表现</li>
+<li>将模型部署到 Hugging Face Hub</li>
+<li>了解如何在生产环境中扩大 fine-tuning 的规模</li>
+</ul>
+<hr />
+<h2 id="exercise-1-exploring-smollm3-s-chat-templates">练习 1：探索 SmolLM3 的 Chat Templates</h2>
+<p><strong>目标</strong>：了解 SmolLM3 如何处理不同的对话格式和 reasoning（推理）模式。</p>
+<p>SmolLM3 是 hybrid reasoning model（混合推理模型），它既能遵循指令，也能生成用于分析复杂问题的 token。经过有效的 post-training（后训练）后，模型能推理复杂问题，并直接回答简单问题。</p>
+<h3 id="environment-setup">配置环境</h3>
+<blockquote>
+<p><strong>注意</strong></p>
+<ul>
+<li>训练需要显存至少为 8 GB 的 GPU。CPU 和 MPS 可以运行格式转换并探索 dataset，但训练较大的模型很可能失败。</li>
+<li>首次运行会下载数 GB 的模型权重，请预留至少 15 GB 磁盘空间，并保持网络连接稳定。</li>
+<li>如果需要访问私有 repository（仓库），请通过 <code>login()</code> 登录 Hugging Face Hub。</li>
+</ul>
+</blockquote>
+<p>首先搭建运行环境。</p>
+<pre><code class="language-bash"><span class="c1"># Install required packages (run in Colab or your environment)</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;transformers&gt;=4.36.0&quot;</span><span class="w"> </span><span class="s2">&quot;trl&gt;=0.7.0&quot;</span><span class="w"> </span><span class="s2">&quot;datasets&gt;=2.14.0&quot;</span><span class="w"> </span><span class="s2">&quot;torch&gt;=2.0.0&quot;</span>
+pip<span class="w"> </span>install<span class="w"> </span><span class="s2">&quot;accelerate&gt;=0.24.0&quot;</span><span class="w"> </span><span class="s2">&quot;peft&gt;=0.7.0&quot;</span><span class="w"> </span><span class="s2">&quot;trackio&quot;</span>
+</code></pre>
+<p>导入必要的库，并设置 accelerator（加速设备）。以下代码会检查当前使用的是 NVIDIA GPU、Apple Metal accelerator 还是 CPU。实际训练需要 accelerator。</p>
+<pre><code class="language-python"><span class="c1"># Import necessary libraries</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">pipeline</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Dict</span><span class="p">,</span> <span class="n">Any</span>
+
+<span class="k">if</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="s2">&quot;cuda&quot;</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Using CUDA GPU: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_device_name</span><span class="p">()</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;GPU memory: </span><span class="si">{</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">get_device_properties</span><span class="p">(</span><span class="mi">0</span><span class="p">)</span><span class="o">.</span><span class="n">total_memory</span><span class="w"> </span><span class="o">/</span><span class="w"> </span><span class="mf">1e9</span><span class="si">:</span><span class="s2">.1f</span><span class="si">}</span><span class="s2">GB&quot;</span><span class="p">)</span>
+<span class="k">elif</span> <span class="nb">hasattr</span><span class="p">(</span><span class="n">torch</span><span class="o">.</span><span class="n">backends</span><span class="p">,</span> <span class="s1">&#39;mps&#39;</span><span class="p">)</span> <span class="ow">and</span> <span class="n">torch</span><span class="o">.</span><span class="n">backends</span><span class="o">.</span><span class="n">mps</span><span class="o">.</span><span class="n">is_available</span><span class="p">():</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="s2">&quot;mps&quot;</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Using Apple MPS&quot;</span><span class="p">)</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="n">device</span> <span class="o">=</span> <span class="s2">&quot;cpu&quot;</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Using CPU - you will need to use a GPU to train models&quot;</span><span class="p">)</span>
+
+<span class="c1"># Authenticate with Hugging Face (optional, for private models)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">huggingface_hub</span><span class="w"> </span><span class="kn">import</span> <span class="n">login</span>
+<span class="c1"># login()  # Uncomment if you need to access private models</span>
+</code></pre>
+<p>记下当前使用的设备和可用的 GPU 显存。如果显存低于 8 GB，部分练习将无法运行。</p>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="n">Using</span> <span class="n">CUDA</span> <span class="n">GPU</span><span class="p">:</span> <span class="n">NVIDIA</span> <span class="n">A100</span><span class="o">-</span><span class="n">SXM4</span><span class="o">-</span><span class="mi">40</span><span class="n">GB</span>
+<span class="n">GPU</span> <span class="n">memory</span><span class="p">:</span> <span class="mf">42.5</span><span class="n">GB</span>
+</code></pre>
+</details>
+<h3 id="load-smollm3-models">加载 SmolLM3 模型</h3>
+<p>现在加载 base model 和 instruct model（指令模型），以便比较。</p>
+<pre><code class="language-python"><span class="c1"># Load both base and instruct models for comparison</span>
+<span class="n">base_model_name</span> <span class="o">=</span> <span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span>
+<span class="n">instruct_model_name</span> <span class="o">=</span> <span class="s2">&quot;HuggingFaceTB/SmolLM3-3B&quot;</span>
+
+<span class="c1"># Load tokenizers</span>
+<span class="n">base_tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">base_model_name</span><span class="p">)</span>
+<span class="n">instruct_tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">instruct_model_name</span><span class="p">)</span>
+
+<span class="c1"># Load models (use smaller precision for memory efficiency)</span>
+<span class="n">base_model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="n">base_model_name</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">device_map</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span>
+<span class="p">)</span>
+
+<span class="n">instruct_model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="n">instruct_model_name</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">device_map</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Models loaded successfully!&quot;</span><span class="p">)</span>
+</code></pre>
+<p>这会从 Hugging Face Hub 把模型和 tokenizer（分词器）下载到本地，包括模型参数权重、tokenizer 和模型作者定义的其他配置。</p>
+<details>
+<summary>输出</summary>
+<p>加载模型权重时会显示绿色进度条，过程可能需要几分钟。</p>
+<pre><code class="language-python"><span class="n">tokenizer_config</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> 
+ <span class="mf">50.4</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">5.09</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">tokenizer</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">17.2</span><span class="n">M</span><span class="o">/</span><span class="mf">17.2</span><span class="n">M</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">02</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">10.7</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">special_tokens_map</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">151</span><span class="o">/</span><span class="mi">151</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">21.5</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">tokenizer_config</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> 
+ <span class="mf">50.4</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">5.45</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">tokenizer</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">17.2</span><span class="n">M</span><span class="o">/</span><span class="mf">17.2</span><span class="n">M</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">472</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">special_tokens_map</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">289</span><span class="o">/</span><span class="mi">289</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">35.0</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">chat_template</span><span class="o">.</span><span class="n">jinja</span><span class="p">:</span> 
+ <span class="mf">5.60</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">577</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">config</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">943</span><span class="o">/</span><span class="mi">943</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">121</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">model</span><span class="o">.</span><span class="n">safetensors</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> 
+ <span class="mf">26.9</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">2.81</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Fetching</span> <span class="mi">2</span> <span class="n">files</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">2</span><span class="o">/</span><span class="mi">2</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">32</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">32.11</span><span class="n">s</span><span class="o">/</span><span class="n">it</span><span class="p">]</span>
+<span class="n">model</span><span class="o">-</span><span class="mi">00001</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00002.</span><span class="n">safetensors</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">4.97</span><span class="n">G</span><span class="o">/</span><span class="mf">4.97</span><span class="n">G</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">31</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">247</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">model</span><span class="o">-</span><span class="mi">00002</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00002.</span><span class="n">safetensors</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">1.18</span><span class="n">G</span><span class="o">/</span><span class="mf">1.18</span><span class="n">G</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">17</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">57.2</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Loading</span> <span class="n">checkpoint</span> <span class="n">shards</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">2</span><span class="o">/</span><span class="mi">2</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">01</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span>  <span class="mf">1.18</span><span class="n">it</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">generation_config</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">126</span><span class="o">/</span><span class="mi">126</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">17.1</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">config</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> 
+ <span class="mf">1.92</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">229</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">model</span><span class="o">.</span><span class="n">safetensors</span><span class="o">.</span><span class="n">index</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> 
+ <span class="mf">26.9</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">3.14</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Fetching</span> <span class="mi">2</span> <span class="n">files</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">2</span><span class="o">/</span><span class="mi">2</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">32</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">32.38</span><span class="n">s</span><span class="o">/</span><span class="n">it</span><span class="p">]</span>
+<span class="n">model</span><span class="o">-</span><span class="mi">00002</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00002.</span><span class="n">safetensors</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">1.18</span><span class="n">G</span><span class="o">/</span><span class="mf">1.18</span><span class="n">G</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">17</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">92.1</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">model</span><span class="o">-</span><span class="mi">00001</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00002.</span><span class="n">safetensors</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">4.97</span><span class="n">G</span><span class="o">/</span><span class="mf">4.97</span><span class="n">G</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">31</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">182</span><span class="n">MB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Loading</span> <span class="n">checkpoint</span> <span class="n">shards</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">2</span><span class="o">/</span><span class="mi">2</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">01</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span>  <span class="mf">1.14</span><span class="n">it</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">generation_config</span><span class="o">.</span><span class="n">json</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">182</span><span class="o">/</span><span class="mi">182</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">21.0</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Models</span> <span class="n">loaded</span> <span class="n">successfully</span><span class="err">!</span>
+</code></pre>
+</details>
+<h3 id="explore-chat-template-formatting">探索 Chat Template 的格式</h3>
+<p>现在来看看 Chat Template 如何设置格式。我们会构造几种不同的对话进行测试。</p>
+<pre><code class="language-python"><span class="c1"># Create different types of conversations to test</span>
+<span class="n">conversations</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">&quot;simple_qa&quot;</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What is machine learning?&quot;</span><span class="p">},</span>
+    <span class="p">],</span>
+    
+    <span class="s2">&quot;with_system&quot;</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a helpful AI assistant specialized in explaining technical concepts clearly.&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What is machine learning?&quot;</span><span class="p">},</span>
+    <span class="p">],</span>
+    
+    <span class="s2">&quot;multi_turn&quot;</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a math tutor.&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What is calculus?&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Calculus is a branch of mathematics that deals with rates of change and accumulation of quantities.&quot;</span><span class="p">},</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Can you give me a simple example?&quot;</span><span class="p">},</span>
+    <span class="p">],</span>
+    
+    <span class="s2">&quot;reasoning_task&quot;</span><span class="p">:</span> <span class="p">[</span>
+        <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;Solve step by step: If a train travels 120 miles in 2 hours, what is its average speed?&quot;</span><span class="p">},</span>
+    <span class="p">]</span>
+<span class="p">}</span>
+
+<span class="k">for</span> <span class="n">conv_type</span><span class="p">,</span> <span class="n">messages</span> <span class="ow">in</span> <span class="n">conversations</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;--- </span><span class="si">{</span><span class="n">conv_type</span><span class="o">.</span><span class="n">upper</span><span class="p">()</span><span class="si">}</span><span class="s2"> ---&quot;</span><span class="p">)</span>
+    
+    <span class="c1"># Format without generation prompt (for completed conversations)</span>
+    <span class="n">formatted_complete</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+        <span class="n">messages</span><span class="p">,</span> 
+        <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+        <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    
+    <span class="c1"># Format with generation prompt (for inference)</span>
+    <span class="n">formatted_prompt</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+        <span class="n">messages</span><span class="p">,</span> 
+        <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+        <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Complete conversation format:&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">formatted_complete</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">With generation prompt:&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">formatted_prompt</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">50</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="o">---</span> <span class="n">SIMPLE_QA</span> <span class="o">---</span>
+<span class="n">Complete</span> <span class="n">conversation</span> <span class="nb">format</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">named</span> <span class="n">SmolLM</span><span class="p">,</span> <span class="n">trained</span> <span class="n">by</span> <span class="n">Hugging</span> <span class="n">Face</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="n">machine</span> <span class="n">learning</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+
+
+<span class="n">With</span> <span class="n">generation</span> <span class="n">prompt</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">named</span> <span class="n">SmolLM</span><span class="p">,</span> <span class="n">trained</span> <span class="n">by</span> <span class="n">Hugging</span> <span class="n">Face</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="n">machine</span> <span class="n">learning</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+
+
+<span class="o">==================================================</span>
+
+<span class="o">---</span> <span class="n">WITH_SYSTEM</span> <span class="o">---</span>
+<span class="n">Complete</span> <span class="n">conversation</span> <span class="nb">format</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">specialized</span> <span class="ow">in</span> <span class="n">explaining</span> <span class="n">technical</span> <span class="n">concepts</span> <span class="n">clearly</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="n">machine</span> <span class="n">learning</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+
+
+<span class="n">With</span> <span class="n">generation</span> <span class="n">prompt</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">specialized</span> <span class="ow">in</span> <span class="n">explaining</span> <span class="n">technical</span> <span class="n">concepts</span> <span class="n">clearly</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="n">machine</span> <span class="n">learning</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+
+
+<span class="o">==================================================</span>
+
+<span class="o">---</span> <span class="n">MULTI_TURN</span> <span class="o">---</span>
+<span class="n">Complete</span> <span class="n">conversation</span> <span class="nb">format</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">math</span> <span class="n">tutor</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="n">calculus</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+<span class="n">Calculus</span> <span class="ow">is</span> <span class="n">a</span> <span class="n">branch</span> <span class="n">of</span> <span class="n">mathematics</span> <span class="n">that</span> <span class="n">deals</span> <span class="k">with</span> <span class="n">rates</span> <span class="n">of</span> <span class="n">change</span> <span class="ow">and</span> <span class="n">accumulation</span> <span class="n">of</span> <span class="n">quantities</span><span class="o">.&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">Can</span> <span class="n">you</span> <span class="n">give</span> <span class="n">me</span> <span class="n">a</span> <span class="n">simple</span> <span class="n">example</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+
+
+<span class="n">With</span> <span class="n">generation</span> <span class="n">prompt</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">math</span> <span class="n">tutor</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="n">calculus</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+<span class="n">Calculus</span> <span class="ow">is</span> <span class="n">a</span> <span class="n">branch</span> <span class="n">of</span> <span class="n">mathematics</span> <span class="n">that</span> <span class="n">deals</span> <span class="k">with</span> <span class="n">rates</span> <span class="n">of</span> <span class="n">change</span> <span class="ow">and</span> <span class="n">accumulation</span> <span class="n">of</span> <span class="n">quantities</span><span class="o">.&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">Can</span> <span class="n">you</span> <span class="n">give</span> <span class="n">me</span> <span class="n">a</span> <span class="n">simple</span> <span class="n">example</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+
+
+<span class="o">==================================================</span>
+
+<span class="o">---</span> <span class="n">REASONING_TASK</span> <span class="o">---</span>
+<span class="n">Complete</span> <span class="n">conversation</span> <span class="nb">format</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">named</span> <span class="n">SmolLM</span><span class="p">,</span> <span class="n">trained</span> <span class="n">by</span> <span class="n">Hugging</span> <span class="n">Face</span><span class="o">.</span> <span class="n">Your</span> <span class="n">role</span> <span class="k">as</span> <span class="n">an</span> <span class="n">assistant</span> <span class="n">involves</span> <span class="n">thoroughly</span> <span class="n">exploring</span> <span class="n">questions</span> <span class="n">through</span> <span class="n">a</span> <span class="n">systematic</span> <span class="n">thinking</span> <span class="n">process</span> <span class="n">before</span> <span class="n">providing</span> <span class="n">the</span> <span class="n">final</span> <span class="n">precise</span> <span class="ow">and</span> <span class="n">accurate</span> <span class="n">solutions</span><span class="o">.</span> <span class="n">This</span> <span class="n">requires</span> <span class="n">engaging</span> <span class="ow">in</span> <span class="n">a</span> <span class="n">comprehensive</span> <span class="n">cycle</span> <span class="n">of</span> <span class="n">analysis</span><span class="p">,</span> <span class="n">summarizing</span><span class="p">,</span> <span class="n">exploration</span><span class="p">,</span> <span class="n">reassessment</span><span class="p">,</span> <span class="n">reflection</span><span class="p">,</span> <span class="n">backtracking</span><span class="p">,</span> <span class="ow">and</span> <span class="n">iteration</span> <span class="n">to</span> <span class="n">develop</span> <span class="n">well</span><span class="o">-</span><span class="n">considered</span> <span class="n">thinking</span> <span class="n">process</span><span class="o">.</span> <span class="n">Please</span> <span class="n">structure</span> <span class="n">your</span> <span class="n">response</span> <span class="n">into</span> <span class="n">two</span> <span class="n">main</span> <span class="n">sections</span><span class="p">:</span> <span class="n">Thought</span> <span class="ow">and</span> <span class="n">Solution</span> <span class="n">using</span> <span class="n">the</span> <span class="n">specified</span> <span class="nb">format</span><span class="p">:</span> <span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span> <span class="n">Thought</span> <span class="n">section</span> <span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span> <span class="n">Solution</span> <span class="n">section</span><span class="o">.</span> <span class="n">In</span> <span class="n">the</span> <span class="n">Thought</span> <span class="n">section</span><span class="p">,</span> <span class="n">detail</span> <span class="n">your</span> <span class="n">reasoning</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">steps</span><span class="o">.</span> <span class="n">Each</span> <span class="n">step</span> <span class="n">should</span> <span class="n">include</span> <span class="n">detailed</span> <span class="n">considerations</span> <span class="n">such</span> <span class="k">as</span> <span class="n">analysing</span> <span class="n">questions</span><span class="p">,</span> <span class="n">summarizing</span> <span class="n">relevant</span> <span class="n">findings</span><span class="p">,</span> <span class="n">brainstorming</span> <span class="n">new</span> <span class="n">ideas</span><span class="p">,</span> <span class="n">verifying</span> <span class="n">the</span> <span class="n">accuracy</span> <span class="n">of</span> <span class="n">the</span> <span class="n">current</span> <span class="n">steps</span><span class="p">,</span> <span class="n">refining</span> <span class="nb">any</span> <span class="n">errors</span><span class="p">,</span> <span class="ow">and</span> <span class="n">revisiting</span> <span class="n">previous</span> <span class="n">steps</span><span class="o">.</span> <span class="n">In</span> <span class="n">the</span> <span class="n">Solution</span> <span class="n">section</span><span class="p">,</span> <span class="n">based</span> <span class="n">on</span> <span class="n">various</span> <span class="n">attempts</span><span class="p">,</span> <span class="n">explorations</span><span class="p">,</span> <span class="ow">and</span> <span class="n">reflections</span> <span class="kn">from</span><span class="w"> </span><span class="nn">the</span> <span class="n">Thought</span> <span class="n">section</span><span class="p">,</span> <span class="n">systematically</span> <span class="n">present</span> <span class="n">the</span> <span class="n">final</span> <span class="n">solution</span> <span class="n">that</span> <span class="n">you</span> <span class="n">deem</span> <span class="n">correct</span><span class="o">.</span> <span class="n">The</span> <span class="n">Solution</span> <span class="n">section</span> <span class="n">should</span> <span class="n">be</span> <span class="n">logical</span><span class="p">,</span> <span class="n">accurate</span><span class="p">,</span> <span class="ow">and</span> <span class="n">concise</span> <span class="ow">and</span> <span class="n">detail</span> <span class="n">necessary</span> <span class="n">steps</span> <span class="n">needed</span> <span class="n">to</span> <span class="n">reach</span> <span class="n">the</span> <span class="n">conclusion</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">Solve</span> <span class="n">step</span> <span class="n">by</span> <span class="n">step</span><span class="p">:</span> <span class="n">If</span> <span class="n">a</span> <span class="n">train</span> <span class="n">travels</span> <span class="mi">120</span> <span class="n">miles</span> <span class="ow">in</span> <span class="mi">2</span> <span class="n">hours</span><span class="p">,</span> <span class="n">what</span> <span class="ow">is</span> <span class="n">its</span> <span class="n">average</span> <span class="n">speed</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+
+
+<span class="n">With</span> <span class="n">generation</span> <span class="n">prompt</span><span class="p">:</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">system</span>
+<span class="c1">## Metadata</span>
+
+<span class="n">Knowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">named</span> <span class="n">SmolLM</span><span class="p">,</span> <span class="n">trained</span> <span class="n">by</span> <span class="n">Hugging</span> <span class="n">Face</span><span class="o">.</span> <span class="n">Your</span> <span class="n">role</span> <span class="k">as</span> <span class="n">an</span> <span class="n">assistant</span> <span class="n">involves</span> <span class="n">thoroughly</span> <span class="n">exploring</span> <span class="n">questions</span> <span class="n">through</span> <span class="n">a</span> <span class="n">systematic</span> <span class="n">thinking</span> <span class="n">process</span> <span class="n">before</span> <span class="n">providing</span> <span class="n">the</span> <span class="n">final</span> <span class="n">precise</span> <span class="ow">and</span> <span class="n">accurate</span> <span class="n">solutions</span><span class="o">.</span> <span class="n">This</span> <span class="n">requires</span> <span class="n">engaging</span> <span class="ow">in</span> <span class="n">a</span> <span class="n">comprehensive</span> <span class="n">cycle</span> <span class="n">of</span> <span class="n">analysis</span><span class="p">,</span> <span class="n">summarizing</span><span class="p">,</span> <span class="n">exploration</span><span class="p">,</span> <span class="n">reassessment</span><span class="p">,</span> <span class="n">reflection</span><span class="p">,</span> <span class="n">backtracking</span><span class="p">,</span> <span class="ow">and</span> <span class="n">iteration</span> <span class="n">to</span> <span class="n">develop</span> <span class="n">well</span><span class="o">-</span><span class="n">considered</span> <span class="n">thinking</span> <span class="n">process</span><span class="o">.</span> <span class="n">Please</span> <span class="n">structure</span> <span class="n">your</span> <span class="n">response</span> <span class="n">into</span> <span class="n">two</span> <span class="n">main</span> <span class="n">sections</span><span class="p">:</span> <span class="n">Thought</span> <span class="ow">and</span> <span class="n">Solution</span> <span class="n">using</span> <span class="n">the</span> <span class="n">specified</span> <span class="nb">format</span><span class="p">:</span> <span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span> <span class="n">Thought</span> <span class="n">section</span> <span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span> <span class="n">Solution</span> <span class="n">section</span><span class="o">.</span> <span class="n">In</span> <span class="n">the</span> <span class="n">Thought</span> <span class="n">section</span><span class="p">,</span> <span class="n">detail</span> <span class="n">your</span> <span class="n">reasoning</span> <span class="n">process</span> <span class="ow">in</span> <span class="n">steps</span><span class="o">.</span> <span class="n">Each</span> <span class="n">step</span> <span class="n">should</span> <span class="n">include</span> <span class="n">detailed</span> <span class="n">considerations</span> <span class="n">such</span> <span class="k">as</span> <span class="n">analysing</span> <span class="n">questions</span><span class="p">,</span> <span class="n">summarizing</span> <span class="n">relevant</span> <span class="n">findings</span><span class="p">,</span> <span class="n">brainstorming</span> <span class="n">new</span> <span class="n">ideas</span><span class="p">,</span> <span class="n">verifying</span> <span class="n">the</span> <span class="n">accuracy</span> <span class="n">of</span> <span class="n">the</span> <span class="n">current</span> <span class="n">steps</span><span class="p">,</span> <span class="n">refining</span> <span class="nb">any</span> <span class="n">errors</span><span class="p">,</span> <span class="ow">and</span> <span class="n">revisiting</span> <span class="n">previous</span> <span class="n">steps</span><span class="o">.</span> <span class="n">In</span> <span class="n">the</span> <span class="n">Solution</span> <span class="n">section</span><span class="p">,</span> <span class="n">based</span> <span class="n">on</span> <span class="n">various</span> <span class="n">attempts</span><span class="p">,</span> <span class="n">explorations</span><span class="p">,</span> <span class="ow">and</span> <span class="n">reflections</span> <span class="kn">from</span><span class="w"> </span><span class="nn">the</span> <span class="n">Thought</span> <span class="n">section</span><span class="p">,</span> <span class="n">systematically</span> <span class="n">present</span> <span class="n">the</span> <span class="n">final</span> <span class="n">solution</span> <span class="n">that</span> <span class="n">you</span> <span class="n">deem</span> <span class="n">correct</span><span class="o">.</span> <span class="n">The</span> <span class="n">Solution</span> <span class="n">section</span> <span class="n">should</span> <span class="n">be</span> <span class="n">logical</span><span class="p">,</span> <span class="n">accurate</span><span class="p">,</span> <span class="ow">and</span> <span class="n">concise</span> <span class="ow">and</span> <span class="n">detail</span> <span class="n">necessary</span> <span class="n">steps</span> <span class="n">needed</span> <span class="n">to</span> <span class="n">reach</span> <span class="n">the</span> <span class="n">conclusion</span><span class="o">.</span>
+
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">user</span>
+<span class="n">Solve</span> <span class="n">step</span> <span class="n">by</span> <span class="n">step</span><span class="p">:</span> <span class="n">If</span> <span class="n">a</span> <span class="n">train</span> <span class="n">travels</span> <span class="mi">120</span> <span class="n">miles</span> <span class="ow">in</span> <span class="mi">2</span> <span class="n">hours</span><span class="p">,</span> <span class="n">what</span> <span class="ow">is</span> <span class="n">its</span> <span class="n">average</span> <span class="n">speed</span><span class="err">?</span><span class="o">&lt;|</span><span class="n">im_end</span><span class="o">|&gt;</span>
+<span class="o">&lt;|</span><span class="n">im_start</span><span class="o">|&gt;</span><span class="n">assistant</span>
+
+
+<span class="o">==================================================</span>
+</code></pre>
+</details>
+<h3 id="compare-base-vs-instruct-model-responses">比较 Base Model 和 Instruct Model 的回答</h3>
+<p>本节将把相同的 prompt（提示）分别交给 base model 和 instruct model，观察两者的格式差异，以及 Chat Template 如何影响生成内容的质量和风格。</p>
+<pre><code class="language-python"><span class="c1"># Test the same prompt on both models</span>
+<span class="n">test_prompt</span> <span class="o">=</span> <span class="s2">&quot;Explain quantum computing in simple terms.&quot;</span>
+
+<span class="c1"># Prepare the prompt for base model (no chat template)</span>
+<span class="n">base_inputs</span> <span class="o">=</span> <span class="n">base_tokenizer</span><span class="p">(</span><span class="n">test_prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+
+<span class="c1"># Prepare the prompt for instruct model (with chat template)</span>
+<span class="n">instruct_messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">test_prompt</span><span class="p">}]</span>
+<span class="n">instruct_formatted</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="n">instruct_messages</span><span class="p">,</span> 
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> 
+    <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+<span class="n">instruct_inputs</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="p">(</span><span class="n">instruct_formatted</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+
+<span class="c1"># Generate responses</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== Model comparison ===</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;🤖 BASE MODEL RESPONSE:&quot;</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+    <span class="n">base_outputs</span> <span class="o">=</span> <span class="n">base_model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span>
+        <span class="o">**</span><span class="n">base_inputs</span><span class="p">,</span>
+        <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">150</span><span class="p">,</span>
+        <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
+        <span class="n">do_sample</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">pad_token_id</span><span class="o">=</span><span class="n">base_tokenizer</span><span class="o">.</span><span class="n">eos_token_id</span>
+    <span class="p">)</span>
+    <span class="n">base_response</span> <span class="o">=</span> <span class="n">base_tokenizer</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">base_outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">base_response</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">test_prompt</span><span class="p">):])</span>  <span class="c1"># Show only the generated part</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;=&quot;</span><span class="o">*</span><span class="mi">50</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Instruct model response:&quot;</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+    <span class="n">instruct_outputs</span> <span class="o">=</span> <span class="n">instruct_model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span>
+        <span class="o">**</span><span class="n">instruct_inputs</span><span class="p">,</span>
+        <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">150</span><span class="p">,</span>
+        <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
+        <span class="n">do_sample</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">pad_token_id</span><span class="o">=</span><span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">eos_token_id</span>
+    <span class="p">)</span>
+    <span class="n">instruct_response</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">instruct_outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="c1"># Extract only the assistant&#39;s response</span>
+    <span class="n">assistant_start</span> <span class="o">=</span> <span class="n">instruct_response</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;&lt;|im_start|&gt;assistant</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="s2">&quot;&lt;|im_start|&gt;assistant</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+    <span class="n">assistant_response</span> <span class="o">=</span> <span class="n">instruct_response</span><span class="p">[</span><span class="n">assistant_start</span><span class="p">:]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;&lt;|im_end|&gt;&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">assistant_response</span><span class="p">)</span>
+</code></pre>
+<p>从下面的输出可以看出两个模型的区别。base model 会续写字符串，instruct model 则使用 Chat Template。例如，base model 的输出开头是 <code>&quot; What are the differences between the classical bit and the quantum bit?&quot;</code>，instruct model 则直接回答问题：<code>&quot;Quantum computing is a type of computing that uses quantum bits&quot;</code>。</p>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="o">===</span> <span class="n">Model</span> <span class="n">comparison</span> <span class="o">===</span>
+
+<span class="err">🤖</span> <span class="n">BASE</span> <span class="n">MODEL</span> <span class="n">RESPONSE</span><span class="p">:</span>
+ <span class="n">Why</span> <span class="ow">is</span> <span class="n">it</span> <span class="n">thought</span> <span class="n">to</span> <span class="n">be</span> <span class="n">superior</span> <span class="n">to</span> <span class="n">our</span> <span class="n">current</span> <span class="n">technology</span><span class="err">?</span> <span class="n">How</span> <span class="ow">is</span> <span class="n">it</span> <span class="n">superior</span><span class="err">?</span> <span class="n">What</span> <span class="ow">is</span> <span class="n">it</span><span class="s1">&#39;s limit?</span>
+<span class="n">Quantum</span> <span class="n">computing</span> <span class="ow">is</span> <span class="n">based</span> <span class="n">on</span> <span class="n">the</span> <span class="n">fact</span> <span class="n">that</span> <span class="ow">in</span> <span class="n">quantum</span> <span class="n">mechanics</span><span class="p">,</span> <span class="n">a</span> <span class="n">particle</span> <span class="n">can</span> <span class="n">be</span> <span class="ow">in</span> <span class="n">multiple</span> <span class="n">states</span> <span class="n">at</span> <span class="n">the</span> <span class="n">same</span> <span class="n">time</span><span class="o">.</span> <span class="n">This</span> <span class="ow">is</span> <span class="n">called</span> <span class="n">superposition</span><span class="o">.</span> <span class="n">But</span> <span class="n">a</span> <span class="n">single</span> <span class="n">particle</span> <span class="n">can</span> <span class="ow">not</span> <span class="n">be</span> <span class="ow">in</span> <span class="n">multiple</span> <span class="n">locations</span> <span class="n">at</span> <span class="n">the</span> <span class="n">same</span> <span class="n">time</span><span class="o">.</span> <span class="n">That</span> <span class="ow">is</span> <span class="n">called</span> <span class="n">entanglement</span><span class="o">.</span> <span class="n">So</span><span class="p">,</span> <span class="n">how</span> <span class="n">can</span> <span class="n">you</span> <span class="n">have</span> <span class="n">a</span> <span class="n">particle</span> <span class="ow">in</span> <span class="n">multiple</span> <span class="n">locations</span> <span class="n">at</span> <span class="n">the</span> <span class="n">same</span> <span class="n">time</span><span class="err">?</span> <span class="n">Quantum</span> <span class="n">mechanics</span> <span class="n">says</span> <span class="n">that</span> <span class="k">if</span> <span class="n">you</span> <span class="n">measure</span> <span class="n">the</span> <span class="n">location</span> <span class="n">of</span> <span class="n">a</span> <span class="n">particle</span><span class="p">,</span> <span class="n">it</span> <span class="n">will</span> <span class="n">randomly</span> <span class="n">jump</span> <span class="n">to</span> <span class="n">a</span> <span class="n">particular</span> <span class="n">location</span><span class="o">.</span> <span class="n">So</span><span class="p">,</span> <span class="k">if</span> <span class="n">you</span> <span class="n">have</span> <span class="mi">1000</span> <span class="n">particles</span><span class="p">,</span> <span class="n">you</span> <span class="n">can</span> <span class="n">have</span> <span class="n">each</span> <span class="n">particle</span> <span class="ow">in</span> <span class="mi">1000</span> <span class="n">different</span> <span class="n">locations</span> <span class="n">at</span> <span class="n">the</span> <span class="n">same</span> <span class="n">time</span><span class="o">.</span>
+<span class="n">This</span> <span class="ow">is</span> <span class="n">very</span> <span class="n">useful</span> <span class="k">for</span> <span class="n">solving</span> <span class="n">problems</span><span class="o">.</span> <span class="n">For</span> <span class="n">example</span>
+
+<span class="o">==================================================</span>
+<span class="n">Instruct</span> <span class="n">model</span> <span class="n">response</span><span class="p">:</span>
+<span class="n">nowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">named</span> <span class="n">SmolLM</span><span class="p">,</span> <span class="n">trained</span> <span class="n">by</span> <span class="n">Hugging</span> <span class="n">Face</span><span class="o">.</span>
+
+<span class="n">user</span>
+<span class="n">Explain</span> <span class="n">quantum</span> <span class="n">computing</span> <span class="ow">in</span> <span class="n">simple</span> <span class="n">terms</span><span class="o">.</span>
+<span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+<span class="n">Quantum</span> <span class="n">computing</span> <span class="ow">is</span> <span class="n">a</span> <span class="nb">type</span> <span class="n">of</span> <span class="n">computing</span> <span class="n">that</span> <span class="n">uses</span> <span class="n">quantum</span> <span class="n">bits</span><span class="p">,</span> <span class="ow">or</span> <span class="n">qubits</span><span class="p">,</span> <span class="n">to</span> <span class="n">perform</span> <span class="n">calculations</span><span class="o">.</span> <span class="n">In</span> <span class="n">traditional</span> <span class="n">computers</span><span class="p">,</span> <span class="n">we</span> <span class="n">use</span> <span class="n">bits</span><span class="p">,</span> <span class="n">which</span> <span class="n">can</span> <span class="n">be</span> <span class="n">either</span> <span class="mi">0</span> <span class="ow">or</span> <span class="mf">1.</span> <span class="n">But</span> <span class="ow">in</span> <span class="n">quantum</span> <span class="n">computing</span><span class="p">,</span> <span class="n">we</span> <span class="n">use</span> <span class="n">qubits</span> <span class="n">that</span> <span class="n">can</span> <span class="n">exist</span> <span class="ow">in</span> <span class="n">multiple</span> <span class="n">states</span> <span class="n">at</span> <span class="n">once</span><span class="p">,</span> <span class="n">like</span> <span class="n">both</span> <span class="mi">0</span> <span class="ow">and</span> <span class="mi">1</span> <span class="n">simultaneously</span><span class="o">.</span>
+
+<span class="n">Think</span> <span class="n">of</span> <span class="n">it</span> <span class="n">like</span> <span class="n">flipping</span> <span class="n">a</span> <span class="n">coin</span><span class="o">.</span> <span class="n">A</span> <span class="n">regular</span> <span class="n">coin</span> <span class="n">can</span> <span class="n">land</span> <span class="n">on</span> <span class="n">either</span> <span class="n">heads</span> <span class="ow">or</span> <span class="n">tails</span><span class="p">,</span> <span class="n">but</span> <span class="n">a</span> <span class="n">quantum</span> <span class="n">coin</span> <span class="n">can</span> <span class="n">land</span> <span class="n">on</span> <span class="n">both</span> <span class="n">heads</span> <span class="ow">and</span> <span class="n">tails</span> <span class="n">at</span> <span class="n">the</span> <span class="n">same</span> <span class="n">time</span><span class="o">.</span> <span class="n">This</span> <span class="nb">property</span> <span class="ow">is</span> <span class="n">called</span> <span class="n">superposition</span><span class="o">.</span>
+
+<span class="n">Another</span> <span class="n">unique</span> <span class="n">aspect</span> <span class="n">of</span> <span class="n">quantum</span> <span class="n">computing</span> <span class="ow">is</span> <span class="n">entanglement</span><span class="o">.</span> <span class="n">Imagine</span> <span class="n">two</span> <span class="n">coins</span> <span class="n">that</span> <span class="n">are</span> <span class="n">linked</span> <span class="n">together</span><span class="o">.</span> <span class="n">If</span> <span class="n">one</span> <span class="n">coin</span> <span class="n">lands</span> <span class="n">on</span> <span class="n">heads</span><span class="p">,</span> <span class="n">the</span> <span class="n">other</span> <span class="n">coin</span> <span class="n">will</span> <span class="n">always</span> <span class="n">land</span> <span class="n">on</span> <span class="n">tails</span><span class="p">,</span> <span class="n">no</span> <span class="n">matter</span> <span class="n">how</span> <span class="n">far</span> <span class="n">apart</span> <span class="n">they</span> <span class="n">are</span>
+</code></pre>
+</details>
+<h3 id="test-dual-mode-reasoning">测试两种 Reasoning 模式</h3>
+<p>我们用数学题和比例问题测试 SmolLM3 的 reasoning 模式。为保持输出一致性，将 temperature（温度）设为较低值，并且只从对话格式的输出中提取 assistant 的回答。</p>
+<pre><code class="language-python"><span class="c1"># Test SmolLM3&#39;s reasoning capabilities</span>
+<span class="n">reasoning_prompts</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;What is 15 × 24? Show your work.&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;A recipe calls for 2 cups of flour for 12 cookies. How much flour is needed for 30 cookies?&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;If I have $50 and spend $18.75 on lunch and $12.30 on a book, how much money do I have left?&quot;</span>
+<span class="p">]</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== TESTING REASONING CAPABILITIES ===</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">prompt</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">reasoning_prompts</span><span class="p">,</span> <span class="mi">1</span><span class="p">):</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Problem </span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">prompt</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    
+    <span class="n">messages</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">prompt</span><span class="p">}]</span>
+    <span class="n">formatted_prompt</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+        <span class="n">messages</span><span class="p">,</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span>
+    <span class="p">)</span>
+    <span class="n">inputs</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="p">(</span><span class="n">formatted_prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="n">device</span><span class="p">)</span>
+    
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+        <span class="n">outputs</span> <span class="o">=</span> <span class="n">instruct_model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span>
+            <span class="o">**</span><span class="n">inputs</span><span class="p">,</span>
+            <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span>
+            <span class="n">temperature</span><span class="o">=</span><span class="mf">0.3</span><span class="p">,</span>  <span class="c1"># Lower temperature for more consistent reasoning</span>
+            <span class="n">do_sample</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+            <span class="n">pad_token_id</span><span class="o">=</span><span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">eos_token_id</span>
+        <span class="p">)</span>
+        <span class="n">response</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+        <span class="n">assistant_start</span> <span class="o">=</span> <span class="n">response</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="s2">&quot;&lt;|im_start|&gt;assistant</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="s2">&quot;&lt;|im_start|&gt;assistant</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+        <span class="n">assistant_response</span> <span class="o">=</span> <span class="n">response</span><span class="p">[</span><span class="n">assistant_start</span><span class="p">:]</span><span class="o">.</span><span class="n">split</span><span class="p">(</span><span class="s2">&quot;&lt;|im_end|&gt;&quot;</span><span class="p">)[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Answer: </span><span class="si">{</span><span class="n">assistant_response</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+    
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span> <span class="o">+</span> <span class="s2">&quot;-&quot;</span><span class="o">*</span><span class="mi">50</span> <span class="o">+</span> <span class="s2">&quot;</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<p>下面的输出展示了 instruct model 如何在 <code>/no_think</code> 模式下应用 hybrid reasoning。启用该模式后，模型会把思考过程放在 <code>&lt;think&gt;</code> 标签内。模型用这些 token 探索可能的解法并回答问题。思考结束后，模型给出最终答案。可以用 Chat Template 提取答案，也可以像这里一样处理字符串。</p>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python">
+<span class="o">===</span> <span class="n">TESTING</span> <span class="n">REASONING</span> <span class="n">CAPABILITIES</span> <span class="o">===</span>
+
+<span class="n">Thinking</span> <span class="n">prompt</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+<span class="n">Problem</span> <span class="mi">1</span><span class="p">:</span> <span class="n">What</span> <span class="ow">is</span> <span class="mi">15</span> <span class="err">×</span> <span class="mi">24</span><span class="err">?</span> <span class="n">Show</span> <span class="n">your</span> <span class="n">work</span><span class="o">.</span>
+<span class="n">Answer</span><span class="p">:</span> <span class="n">nowledge</span> <span class="n">Cutoff</span> <span class="n">Date</span><span class="p">:</span> <span class="n">June</span> <span class="mi">2025</span>
+<span class="n">Today</span> <span class="n">Date</span><span class="p">:</span> <span class="mi">03</span> <span class="n">September</span> <span class="mi">2025</span>
+<span class="n">Reasoning</span> <span class="n">Mode</span><span class="p">:</span> <span class="o">/</span><span class="n">no_think</span>
+
+<span class="c1">## Custom Instructions</span>
+
+<span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">helpful</span> <span class="n">AI</span> <span class="n">assistant</span> <span class="n">named</span> <span class="n">SmolLM</span><span class="p">,</span> <span class="n">trained</span> <span class="n">by</span> <span class="n">Hugging</span> <span class="n">Face</span><span class="o">.</span>
+
+<span class="n">user</span>
+<span class="n">What</span> <span class="ow">is</span> <span class="mi">15</span> <span class="err">×</span> <span class="mi">24</span><span class="err">?</span> <span class="n">Show</span> <span class="n">your</span> <span class="n">work</span><span class="o">.</span>
+<span class="n">assistant</span>
+<span class="o">&lt;</span><span class="n">think</span><span class="o">&gt;</span>
+
+<span class="o">&lt;/</span><span class="n">think</span><span class="o">&gt;</span>
+<span class="n">To</span> <span class="n">find</span> <span class="n">the</span> <span class="n">product</span> <span class="n">of</span> <span class="mi">15</span> <span class="ow">and</span> <span class="mi">24</span><span class="p">,</span> <span class="n">we</span> <span class="n">can</span> <span class="n">use</span> <span class="n">the</span> <span class="n">standard</span> <span class="n">multiplication</span> <span class="n">algorithm</span><span class="o">.</span> <span class="n">Here</span><span class="s1">&#39;s how we can do it step by step:</span>
+
+</code></pre>
+<h2 id="15-24">15
+× 24</h2>
+<pre><code>
+First, we multiply 15 by 4 (the units digit of 24):
+
+</code></pre>
+<h2 id="15-24-2">15
+× 24</h2>
+<p>60  (15 × 4)</p>
+<pre><code>
+Next, we multiply 15 by 20 (the tens digit of 24, shifted one place to the left):
+
+</code></pre>
+<h2 id="15-24-3">15
+× 24</h2>
+<h2 id="60-15-4-300-15-20">60  (15 × 4)
+300 (15 × 20)</h2>
+<pre><code>
+Now, we add the two partial products:
+
+</code></pre>
+<h2 id="15-24-4">15
+× 24</h2>
+<h2 id="60-15-4-300-15-20-2">60  (15 × 4)
+300 (15 × 20)</h2>
+<p>360</p>
+<pre><code>
+So, 15 × 24 = 360.
+
+--------------------------------------------------
+
+Problem 2: A recipe calls for 2 cups of flour for 12 cookies. How much flour is needed for 30 cookies?
+Answer: nowledge Cutoff Date: June 2025
+Today Date: 03 September 2025
+Reasoning Mode: /no_think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face.
+
+user
+A recipe calls for 2 cups of flour for 12 cookies. How much flour is needed for 30 cookies?
+assistant
+&lt;think&gt;
+
+&lt;/think&gt;
+To solve this problem, we need to determine the amount of flour needed per cookie and then multiply that by the number of cookies we want to make.
+
+First, let&#x27;s find out how much flour is needed per cookie. The recipe calls for 2 cups of flour for 12 cookies. To find the amount of flour per cookie, we divide the total amount of flour by the number of cookies:
+
+2 cups / 12 cookies = 1/6 cup per cookie
+
+Now that we know how much flour is needed per cookie, we can multiply that by the number of cookies we want to make (30):
+
+1/6 cup per cookie * 30 cookies = 5 cups
+
+So, to make 30 cookies, you would need 5 cups of flour.
+
+--------------------------------------------------
+
+Problem 3: If I have $50 and spend $18.75 on lunch and $12.30 on a book, how much money do I have left?
+Answer: nowledge Cutoff Date: June 2025
+Today Date: 03 September 2025
+Reasoning Mode: /no_think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face.
+
+user
+If I have $50 and spend $18.75 on lunch and $12.30 on a book, how much money do I have left?
+assistant
+&lt;think&gt;
+
+&lt;/think&gt;
+To find out how much money you have left, you need to subtract the total amount spent from your initial amount.
+
+First, calculate the total amount spent on lunch and the book:
+$18.75 (lunch) + $12.30 (book) = $31.05
+
+Now, subtract the total amount spent from your initial amount:
+$50 (initial amount) - $31.05 (total spent) = $18.95
+
+So, you have $18.95 left.
+
+--------------------------------------------------
+
+Thinking prompt: /think
+Problem 1: What is 15 × 24? Show your work.
+Answer: nowledge Cutoff Date: June 2025
+Today Date: 03 September 2025
+Reasoning Mode: /think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracking, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: &lt;think&gt; Thought section &lt;/think&gt; Solution section. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion.
+
+user
+What is 15 × 24? Show your work.
+assistant
+&lt;think&gt;
+Okay, let&#x27;s see. I need to calculate 15 multiplied by 24. Hmm, how do I do that? I remember there are a few methods. Maybe the standard multiplication algorithm? Or maybe breaking it down into smaller parts. Let me try both ways to make sure I get the right answer.
+
+First, the standard way. Let me write it out like I&#x27;m doing long multiplication. So, 15 times 24. I can think of 24 as 20 + 4. So maybe I can break it down into 15 times 20 plus 15 times 4. That might be easier.
+
+Starting with 15 times 20. Well, 15 times 2 is 30, so adding a zero at the end makes it 300. So 15 × 20 = 300. Got that part.
+
+Now, 15 times 4. Let me calculate that. 15 times 4 is 60. Right? Because 10
+
+--------------------------------------------------
+
+Problem 2: A recipe calls for 2 cups of flour for 12 cookies. How much flour is needed for 30 cookies?
+Answer: nowledge Cutoff Date: June 2025
+Today Date: 03 September 2025
+Reasoning Mode: /think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracking, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: &lt;think&gt; Thought section &lt;/think&gt; Solution section. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion.
+
+user
+A recipe calls for 2 cups of flour for 12 cookies. How much flour is needed for 30 cookies?
+assistant
+&lt;think&gt;
+Okay, so I need to figure out how much flour is needed for 30 cookies if the recipe calls for 2 cups of flour for 12 cookies. Hmm, let&#x27;s see. I think this is a proportion problem. If 12 cookies require 2 cups, then I need to find out how much flour is needed for 30 cookies. 
+
+First, maybe I should determine how much flour is needed per cookie. If 12 cookies take 2 cups, then per cookie it would be 2 divided by 12. Let me write that down: 2 cups / 12 cookies. That simplifies to 1/6 cup per cookie. Wait, 2 divided by 12 is 1/6? Let me check that again. 2 divided by 12 is indeed 1/6. Yeah, because 12 divided by 6 is 2, so 2 divided by 12 is 1/6. So each cookie needs 
+
+--------------------------------------------------
+
+Problem 3: If I have $50 and spend $18.75 on lunch and $12.30 on a book, how much money do I have left?
+Answer: nowledge Cutoff Date: June 2025
+Today Date: 03 September 2025
+Reasoning Mode: /think
+
+## Custom Instructions
+
+You are a helpful AI assistant named SmolLM, trained by Hugging Face. Your role as an assistant involves thoroughly exploring questions through a systematic thinking process before providing the final precise and accurate solutions. This requires engaging in a comprehensive cycle of analysis, summarizing, exploration, reassessment, reflection, backtracking, and iteration to develop well-considered thinking process. Please structure your response into two main sections: Thought and Solution using the specified format: &lt;think&gt; Thought section &lt;/think&gt; Solution section. In the Thought section, detail your reasoning process in steps. Each step should include detailed considerations such as analysing questions, summarizing relevant findings, brainstorming new ideas, verifying the accuracy of the current steps, refining any errors, and revisiting previous steps. In the Solution section, based on various attempts, explorations, and reflections from the Thought section, systematically present the final solution that you deem correct. The Solution section should be logical, accurate, and concise and detail necessary steps needed to reach the conclusion.
+
+user
+If I have $50 and spend $18.75 on lunch and $12.30 on a book, how much money do I have left?
+assistant
+&lt;think&gt;
+Okay, let&#x27;s see. The problem is about calculating how much money is left after spending on lunch and a book. I need to start with the initial amount of $50 and then subtract the amounts spent on lunch and the book.
+
+First, I should add up the total amount spent. The lunch cost $18.75 and the book cost $12.30. To add these two amounts together, I need to make sure they are in the same units, which they already are since both are in dollars. So, adding $18.75 and $12.30. Let me do that step by step.
+
+Starting with the dollars: 18 dollars plus 12 dollars is 30 dollars. Then the cents: 75 cents plus 30 cents is 105 cents. Now, 105 cents is equal to $1.05 because 100 cents make a dollar, so 105 cents is 1 dollar and 5 cents. Therefore, adding the dollars and cents together
+
+--------------------------------------------------
+
+</code></pre>
+</details>
+<h3 id="validation">验证</h3>
+<p>运行上述代码，确认能看到：</p>
+<ol>
+<li>不同对话类型对应的 Chat Template 格式</li>
+<li>base model 和 instruct model 的回答有明显差异</li>
+<li>SmolLM3 实际运用 reasoning 能力</li>
+</ol>
+<hr />
+<h2 id="exercise-2-dataset-processing-for-sft">练习 2：为 SFT 处理 Dataset</h2>
+<p><strong>目标</strong>：学习如何使用 SmolTalk2 等 dataset 为 Supervised Fine-Tuning 处理和准备数据。</p>
+<h3 id="explore-the-smoltalk2-dataset">探索 SmolTalk2 Dataset</h3>
+<p>我们会加载 SmolTalk2 的 SFT split（数据划分），检查数据结构和部分样本。准备训练数据前，先了解字段（例如 <code>messages</code>）和可用的 subset（子集）。</p>
+<pre><code class="language-python"><span class="c1"># Load and explore the SmolTalk2 dataset</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== EXPLORING SMOLTALK2 DATASET ===</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Load the SFT subset</span>
+<span class="n">dataset_dict</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/smoltalk2&quot;</span><span class="p">,</span> <span class="s2">&quot;SFT&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Total splits: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">dataset_dict</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Available splits: </span><span class="si">{</span><span class="nb">list</span><span class="p">(</span><span class="n">dataset_dict</span><span class="o">.</span><span class="n">keys</span><span class="p">())</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Number of total rows: </span><span class="si">{</span><span class="nb">sum</span><span class="p">([</span><span class="n">dataset_dict</span><span class="p">[</span><span class="n">d</span><span class="p">]</span><span class="o">.</span><span class="n">num_rows</span><span class="w"> </span><span class="k">for</span><span class="w"> </span><span class="n">d</span><span class="w"> </span><span class="ow">in</span><span class="w"> </span><span class="n">dataset_dict</span><span class="p">])</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Dataset structure: </span><span class="si">{</span><span class="n">dataset_dict</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<p>从下方输出可以看出 dataset 的结构。它有 25 个 split，总行数为 3,383,242。</p>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="o">===</span> <span class="n">EXPLORING</span> <span class="n">SMOLTALK2</span> <span class="n">DATASET</span> <span class="o">===</span>
+
+<span class="n">Resolving</span> <span class="n">data</span> <span class="n">files</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">124</span><span class="o">/</span><span class="mi">124</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">9963.48</span><span class="n">it</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Resolving</span> <span class="n">data</span> <span class="n">files</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">113</span><span class="o">/</span><span class="mi">113</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">57.54</span><span class="n">it</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Resolving</span> <span class="n">data</span> <span class="n">files</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">113</span><span class="o">/</span><span class="mi">113</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">114.07</span><span class="n">it</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Loading</span> <span class="n">dataset</span> <span class="n">shards</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">105</span><span class="o">/</span><span class="mi">105</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">2570.62</span><span class="n">it</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Total</span> <span class="n">splits</span><span class="p">:</span> <span class="mi">25</span>
+<span class="n">Available</span> <span class="n">splits</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;LongAlign_64k_Qwen3_32B_yarn_131k_think&#39;</span><span class="p">,</span> <span class="s1">&#39;OpenThoughts3_1.2M_think&#39;</span><span class="p">,</span> <span class="s1">&#39;aya_dataset_Qwen3_32B_think&#39;</span><span class="p">,</span> <span class="s1">&#39;multi_turn_reasoning_if_think&#39;</span><span class="p">,</span> <span class="s1">&#39;s1k_1.1_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smolagents_toolcalling_traces_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_everyday_convs_reasoning_Qwen3_32B_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_multilingual8_Qwen3_32B_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_systemchats_Qwen3_32B_think&#39;</span><span class="p">,</span> <span class="s1">&#39;table_gpt_Qwen3_32B_think&#39;</span><span class="p">,</span> <span class="s1">&#39;LongAlign_64k_context_lang_annotated_lang_6_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;Mixture_of_Thoughts_science_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;OpenHermes_2.5_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;OpenThoughts3_1.2M_no_think_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;hermes_function_calling_v1_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_multilingual_8languages_lang_5_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_smollm3_everyday_conversations_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_smollm3_explore_instruct_rewriting_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_smollm3_smol_magpie_ultra_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_smollm3_smol_rewrite_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_smollm3_smol_summarize_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;smoltalk_smollm3_systemchats_30k_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;table_gpt_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;tulu_3_sft_personas_instruction_following_no_think&#39;</span><span class="p">,</span> <span class="s1">&#39;xlam_traces_no_think&#39;</span><span class="p">]</span>
+<span class="n">Number</span> <span class="n">of</span> <span class="n">total</span> <span class="n">rows</span><span class="p">:</span> <span class="mi">3383242</span>
+<span class="n">Dataset</span> <span class="n">structure</span><span class="p">:</span> <span class="n">DatasetDict</span><span class="p">({</span>
+    <span class="n">LongAlign_64k_Qwen3_32B_yarn_131k_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">7526</span>
+    <span class="p">})</span>
+    <span class="n">OpenThoughts3_1</span><span class="mf">.2</span><span class="n">M_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">1133524</span>
+    <span class="p">})</span>
+    <span class="n">aya_dataset_Qwen3_32B_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">15222</span>
+    <span class="p">})</span>
+    <span class="n">multi_turn_reasoning_if_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">28217</span>
+    <span class="p">})</span>
+    <span class="n">s1k_1</span><span class="mf">.1</span><span class="n">_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">835</span>
+    <span class="p">})</span>
+    <span class="n">smolagents_toolcalling_traces_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">9079</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_everyday_convs_reasoning_Qwen3_32B_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">2057</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_multilingual8_Qwen3_32B_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">244736</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_systemchats_Qwen3_32B_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">27436</span>
+    <span class="p">})</span>
+    <span class="n">table_gpt_Qwen3_32B_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">13201</span>
+    <span class="p">})</span>
+    <span class="n">LongAlign_64k_context_lang_annotated_lang_6_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">6249</span>
+    <span class="p">})</span>
+    <span class="n">Mixture_of_Thoughts_science_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">86110</span>
+    <span class="p">})</span>
+    <span class="n">OpenHermes_2</span><span class="mf">.5</span><span class="n">_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">384900</span>
+    <span class="p">})</span>
+    <span class="n">OpenThoughts3_1</span><span class="mf">.2</span><span class="n">M_no_think_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">435193</span>
+    <span class="p">})</span>
+    <span class="n">hermes_function_calling_v1_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">8961</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_multilingual_8languages_lang_5_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">254047</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_smollm3_everyday_conversations_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">2260</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_smollm3_explore_instruct_rewriting_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">30391</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_smollm3_smol_magpie_ultra_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">406843</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_smollm3_smol_rewrite_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">53262</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_smollm3_smol_summarize_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">96061</span>
+    <span class="p">})</span>
+    <span class="n">smoltalk_smollm3_systemchats_30k_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">33997</span>
+    <span class="p">})</span>
+    <span class="n">table_gpt_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">13203</span>
+    <span class="p">})</span>
+    <span class="n">tulu_3_sft_personas_instruction_following_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">29970</span>
+    <span class="p">})</span>
+    <span class="n">xlam_traces_no_think</span><span class="p">:</span> <span class="n">Dataset</span><span class="p">({</span>
+        <span class="n">features</span><span class="p">:</span> <span class="p">[</span><span class="s1">&#39;messages&#39;</span><span class="p">,</span> <span class="s1">&#39;chat_template_kwargs&#39;</span><span class="p">,</span> <span class="s1">&#39;source&#39;</span><span class="p">],</span>
+        <span class="n">num_rows</span><span class="p">:</span> <span class="mi">59962</span>
+    <span class="p">})</span>
+<span class="p">})</span>
+</code></pre>
+</details>
+<h3 id="process-different-dataset-types">处理不同类型的 Dataset</h3>
+<p>SmolTalk2 汇集了多个开源 dataset，便于统一使用。它覆盖多种 post-training 场景，如使用工具、长上下文等。所有数据都采用便于训练的对话格式。不同 dataset 发布时采用的格式可能不同，因此经常需要将它们转换成统一的对话 <code>messages</code> 结构。</p>
+<p>本练习会把多种 dataset 格式统一为对话 <code>messages</code> 结构。我们将为 QA（问答）和 instruction dataset（指令数据集）定义轻量的处理函数，并用 GSM8K 举例说明。</p>
+<pre><code class="language-python"><span class="c1"># Function to process different dataset formats</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">process_qa_dataset</span><span class="p">(</span><span class="n">examples</span><span class="p">,</span> <span class="n">question_col</span><span class="p">,</span> <span class="n">answer_col</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Process Q&amp;A datasets into chat format&quot;&quot;&quot;</span>
+    <span class="n">processed</span> <span class="o">=</span> <span class="p">[]</span>
+    
+    <span class="k">for</span> <span class="n">question</span><span class="p">,</span> <span class="n">answer</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="n">question_col</span><span class="p">],</span> <span class="n">examples</span><span class="p">[</span><span class="n">answer_col</span><span class="p">]):</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">question</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">answer</span><span class="p">}</span>
+        <span class="p">]</span>
+        <span class="n">processed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;messages&quot;</span><span class="p">:</span> <span class="n">processed</span><span class="p">}</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">process_instruction_dataset</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Process instruction-following datasets&quot;&quot;&quot;</span>
+    <span class="n">processed</span> <span class="o">=</span> <span class="p">[]</span>
+    
+    <span class="k">for</span> <span class="n">instruction</span><span class="p">,</span> <span class="n">response</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">&quot;instruction&quot;</span><span class="p">],</span> <span class="n">examples</span><span class="p">[</span><span class="s2">&quot;response&quot;</span><span class="p">]):</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">instruction</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">response</span><span class="p">}</span>
+        <span class="p">]</span>
+        <span class="n">processed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
+    
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;messages&quot;</span><span class="p">:</span> <span class="n">processed</span><span class="p">}</span>
+
+<span class="c1"># Example: Process GSM8K math dataset</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== PROCESSING GSM8K DATASET ===</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="n">gsm8k</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;openai/gsm8k&quot;</span><span class="p">,</span> <span class="s2">&quot;main&quot;</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">&quot;train[:100]&quot;</span><span class="p">)</span>  <span class="c1"># Small subset for demo</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Original GSM8K example: </span><span class="si">{</span><span class="n">gsm8k</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Convert to chat format</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">process_gsm8k</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+    <span class="n">processed</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">question</span><span class="p">,</span> <span class="n">answer</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">examples</span><span class="p">[</span><span class="s2">&quot;question&quot;</span><span class="p">],</span> <span class="n">examples</span><span class="p">[</span><span class="s2">&quot;answer&quot;</span><span class="p">]):</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;system&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;You are a math tutor. Solve problems step by step.&quot;</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">question</span><span class="p">},</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">answer</span><span class="p">}</span>
+        <span class="p">]</span>
+        <span class="n">processed</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">messages</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;messages&quot;</span><span class="p">:</span> <span class="n">processed</span><span class="p">}</span>
+
+<span class="n">gsm8k_processed</span> <span class="o">=</span> <span class="n">gsm8k</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">process_gsm8k</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">remove_columns</span><span class="o">=</span><span class="n">gsm8k</span><span class="o">.</span><span class="n">column_names</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Processed example: </span><span class="si">{</span><span class="n">gsm8k_processed</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<p>以下是来自两个不同 dataset、格式一致的两个样本。</p>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="o">===</span> <span class="n">PROCESSING</span> <span class="n">GSM8K</span> <span class="n">DATASET</span> <span class="o">===</span>
+
+<span class="n">README</span><span class="o">.</span><span class="n">md</span><span class="p">:</span> 
+ <span class="mf">7.94</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">572</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">main</span><span class="o">/</span><span class="n">train</span><span class="o">-</span><span class="mi">00000</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00001.</span><span class="n">parquet</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">2.31</span><span class="n">M</span><span class="o">/</span><span class="mf">2.31</span><span class="n">M</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">01</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">42.6</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">main</span><span class="o">/</span><span class="n">test</span><span class="o">-</span><span class="mi">00000</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00001.</span><span class="n">parquet</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">419</span><span class="n">k</span><span class="o">/</span><span class="mi">419</span><span class="n">k</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">813</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Generating</span> <span class="n">train</span> <span class="n">split</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">7473</span><span class="o">/</span><span class="mi">7473</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">321312.49</span> <span class="n">examples</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Generating</span> <span class="n">test</span> <span class="n">split</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">1319</span><span class="o">/</span><span class="mi">1319</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">97120.71</span> <span class="n">examples</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Original</span> <span class="n">GSM8K</span> <span class="n">example</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;question&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?&#39;</span><span class="p">,</span> <span class="s1">&#39;answer&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold 48/2 = &lt;&lt;48/2=24&gt;&gt;24 clips in May.</span><span class="se">\n</span><span class="s1">Natalia sold 48+24 = &lt;&lt;48+24=72&gt;&gt;72 clips altogether in April and May.</span><span class="se">\n</span><span class="s1">#### 72&#39;</span><span class="p">}</span>
+<span class="n">Map</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">100</span><span class="o">/</span><span class="mi">100</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">4792.50</span> <span class="n">examples</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Processed</span> <span class="n">example</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;messages&#39;</span><span class="p">:</span> <span class="p">[{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;You are a math tutor. Solve problems step by step.&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;system&#39;</span><span class="p">},</span> <span class="p">{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;user&#39;</span><span class="p">},</span> <span class="p">{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold 48/2 = &lt;&lt;48/2=24&gt;&gt;24 clips in May.</span><span class="se">\n</span><span class="s1">Natalia sold 48+24 = &lt;&lt;48+24=72&gt;&gt;72 clips altogether in April and May.</span><span class="se">\n</span><span class="s1">#### 72&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;assistant&#39;</span><span class="p">}]}</span>
+</code></pre>
+</details>
+<h3 id="apply-chat-templates-to-datasets">将 Chat Templates 应用于 Dataset</h3>
+<p>统一消息格式后，应用模型的 Chat Template，将每个样本转换为适用于 SFT 语言建模的纯文本（<code>text</code> 列）。</p>
+<pre><code class="language-python"><span class="c1"># Function to apply chat templates to processed datasets</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">apply_chat_template_to_dataset</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Apply chat template to dataset for training&quot;&quot;&quot;</span>
+    
+    <span class="k">def</span><span class="w"> </span><span class="nf">format_messages</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+        <span class="n">formatted_texts</span> <span class="o">=</span> <span class="p">[]</span>
+        
+        <span class="k">for</span> <span class="n">messages</span> <span class="ow">in</span> <span class="n">examples</span><span class="p">[</span><span class="s2">&quot;messages&quot;</span><span class="p">]:</span>
+            <span class="c1"># Apply chat template</span>
+            <span class="n">formatted_text</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+                <span class="n">messages</span><span class="p">,</span>
+                <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+                <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span>  <span class="c1"># We want the complete conversation</span>
+            <span class="p">)</span>
+            <span class="n">formatted_texts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">formatted_text</span><span class="p">)</span>
+        
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="n">formatted_texts</span><span class="p">}</span>
+    
+    <span class="k">return</span> <span class="n">dataset</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">format_messages</span><span class="p">,</span> <span class="n">batched</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+
+<span class="c1"># Apply to our processed GSM8K dataset</span>
+<span class="n">gsm8k_formatted</span> <span class="o">=</span> <span class="n">apply_chat_template_to_dataset</span><span class="p">(</span><span class="n">gsm8k_processed</span><span class="p">,</span> <span class="n">instruct_tokenizer</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== FORMATTED TRAINING DATA ===&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">gsm8k_formatted</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;text&quot;</span><span class="p">])</span>
+</code></pre>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="o">===</span> <span class="n">PROCESSING</span> <span class="n">GSM8K</span> <span class="n">DATASET</span> <span class="o">===</span>
+
+<span class="n">README</span><span class="o">.</span><span class="n">md</span><span class="p">:</span> 
+ <span class="mf">7.94</span><span class="n">k</span><span class="o">/</span><span class="err">?</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">572</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">main</span><span class="o">/</span><span class="n">train</span><span class="o">-</span><span class="mi">00000</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00001.</span><span class="n">parquet</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mf">2.31</span><span class="n">M</span><span class="o">/</span><span class="mf">2.31</span><span class="n">M</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">01</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">42.6</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">main</span><span class="o">/</span><span class="n">test</span><span class="o">-</span><span class="mi">00000</span><span class="o">-</span><span class="n">of</span><span class="o">-</span><span class="mf">00001.</span><span class="n">parquet</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">419</span><span class="n">k</span><span class="o">/</span><span class="mi">419</span><span class="n">k</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mi">813</span><span class="n">kB</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Generating</span> <span class="n">train</span> <span class="n">split</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">7473</span><span class="o">/</span><span class="mi">7473</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">321312.49</span> <span class="n">examples</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Generating</span> <span class="n">test</span> <span class="n">split</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">1319</span><span class="o">/</span><span class="mi">1319</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">97120.71</span> <span class="n">examples</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Original</span> <span class="n">GSM8K</span> <span class="n">example</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;question&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?&#39;</span><span class="p">,</span> <span class="s1">&#39;answer&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold 48/2 = &lt;&lt;48/2=24&gt;&gt;24 clips in May.</span><span class="se">\n</span><span class="s1">Natalia sold 48+24 = &lt;&lt;48+24=72&gt;&gt;72 clips altogether in April and May.</span><span class="se">\n</span><span class="s1">#### 72&#39;</span><span class="p">}</span>
+<span class="n">Map</span><span class="p">:</span> <span class="mi">100</span><span class="o">%</span>
+ <span class="mi">100</span><span class="o">/</span><span class="mi">100</span> <span class="p">[</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="o">&lt;</span><span class="mi">00</span><span class="p">:</span><span class="mi">00</span><span class="p">,</span> <span class="mf">4792.50</span> <span class="n">examples</span><span class="o">/</span><span class="n">s</span><span class="p">]</span>
+<span class="n">Processed</span> <span class="n">example</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;messages&#39;</span><span class="p">:</span> <span class="p">[{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;You are a math tutor. Solve problems step by step.&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;system&#39;</span><span class="p">},</span> <span class="p">{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;user&#39;</span><span class="p">},</span> <span class="p">{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold 48/2 = &lt;&lt;48/2=24&gt;&gt;24 clips in May.</span><span class="se">\n</span><span class="s1">Natalia sold 48+24 = &lt;&lt;48+24=72&gt;&gt;72 clips altogether in April and May.</span><span class="se">\n</span><span class="s1">#### 72&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;assistant&#39;</span><span class="p">}]}</span>
+</code></pre>
+</details>
+<hr />
+<h2 id="exercise-3-fine-tuning-smollm3-with-sfttrainer">练习 3：使用 SFTTrainer 对 SmolLM3 进行 Fine-Tuning</h2>
+<p><strong>目标</strong>：使用 TRL 的 SFTTrainer 在真实 dataset 上对 SmolLM3 进行 Supervised Fine-Tuning。</p>
+<blockquote>
+<p><strong>注意</strong></p>
+<p>你需要一张显存至少为 8 GB 的 GPU。</p>
+</blockquote>
+<h3 id="step-1-setup-and-model-loading">第 1 步：配置环境并加载模型</h3>
+<p>加载 base model 和 tokenizer，设置 padding（填充）方式，并将模型移到适当的设备，为 fine-tuning 做准备。</p>
+<pre><code class="language-python"><span class="c1"># Import required libraries for fine-tuning</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">TrainingArguments</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span><span class="p">,</span> <span class="n">SFTConfig</span><span class="p">,</span> <span class="n">DataCollatorForCompletionOnlyLM</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">wandb</span>  <span class="c1"># Optional: for experiment tracking</span>
+
+<span class="c1"># Initialize Weights &amp; Biases (optional)</span>
+<span class="c1"># wandb.init(project=&quot;smollm3-finetuning&quot;)</span>
+
+<span class="c1"># Load SmolLM3 base model for fine-tuning</span>
+<span class="n">model_name</span> <span class="o">=</span> <span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span>
+<span class="n">new_model_name</span> <span class="o">=</span> <span class="s2">&quot;SmolLM3-Custom-SFT&quot;</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Loading </span><span class="si">{</span><span class="n">model_name</span><span class="si">}</span><span class="s2">...&quot;</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="n">model_name</span><span class="p">,</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">device_map</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+    <span class="n">trust_remote_code</span><span class="o">=</span><span class="kc">True</span>
+<span class="p">)</span>
+
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">model_name</span><span class="p">)</span>
+<span class="n">tokenizer</span><span class="o">.</span><span class="n">pad_token</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">eos_token</span>  <span class="c1"># Set padding token</span>
+<span class="n">tokenizer</span><span class="o">.</span><span class="n">padding_side</span> <span class="o">=</span> <span class="s2">&quot;right&quot;</span>  <span class="c1"># Padding on the right for generation</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Model loaded! Parameters: </span><span class="si">{</span><span class="n">model</span><span class="o">.</span><span class="n">num_parameters</span><span class="p">()</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<pre><code class="language-python"><span class="n">Loading</span> <span class="n">HuggingFaceTB</span><span class="o">/</span><span class="n">SmolLM3</span><span class="o">-</span><span class="mi">3</span><span class="n">B</span><span class="o">-</span><span class="n">Base</span><span class="o">...</span>
+<span class="n">Model</span> <span class="n">loaded</span><span class="err">!</span> <span class="n">Parameters</span><span class="p">:</span> <span class="mi">3</span><span class="p">,</span><span class="mi">075</span><span class="p">,</span><span class="mi">098</span><span class="p">,</span><span class="mi">624</span>
+</code></pre>
+<h3 id="dataset-preparation">准备 Dataset</h3>
+<p>为了加快运行速度，我们会选取大小适中的 subset，并通过 Chat Template 将每个样本映射为单个 <code>text</code> 字符串。trainer 将读取这个字段。</p>
+<pre><code class="language-python"><span class="c1"># Load and prepare training dataset</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== PREPARING DATASET ===</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Option 1: Use SmolTalk2 (recommended for beginners)</span>
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/smoltalk2&quot;</span><span class="p">,</span> <span class="s2">&quot;SFT&quot;</span><span class="p">)</span>
+<span class="n">train_dataset</span> <span class="o">=</span> <span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;smoltalk_everyday_convs_reasoning_Qwen3_32B_think&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">1000</span><span class="p">))</span>  <span class="c1"># Use subset for faster training</span>
+
+<span class="c1"># Option 2: Use your own processed dataset from Exercise 2</span>
+<span class="c1"># train_dataset = gsm8k_formatted.select(range(500))</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Training examples: </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">train_dataset</span><span class="p">)</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Example: </span><span class="si">{</span><span class="n">train_dataset</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+
+<span class="c1"># Prepare the dataset for SFT</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">format_chat_template</span><span class="p">(</span><span class="n">example</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;Format the messages using the chat template&quot;&quot;&quot;</span>
+    <span class="k">if</span> <span class="s2">&quot;messages&quot;</span> <span class="ow">in</span> <span class="n">example</span><span class="p">:</span>
+        <span class="c1"># SmolTalk2 format</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="n">example</span><span class="p">[</span><span class="s2">&quot;messages&quot;</span><span class="p">]</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="c1"># Custom format - adapt as needed</span>
+        <span class="n">messages</span> <span class="o">=</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">example</span><span class="p">[</span><span class="s2">&quot;instruction&quot;</span><span class="p">]},</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">example</span><span class="p">[</span><span class="s2">&quot;response&quot;</span><span class="p">]}</span>
+        <span class="p">]</span>
+    
+    <span class="c1"># Apply chat template</span>
+    <span class="n">text</span> <span class="o">=</span> <span class="n">instruct_tokenizer</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+        <span class="n">messages</span><span class="p">,</span> 
+        <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="n">text</span><span class="p">}</span>
+
+<span class="c1"># Apply formatting</span>
+<span class="n">formatted_dataset</span> <span class="o">=</span> <span class="n">train_dataset</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">format_chat_template</span><span class="p">)</span>
+<span class="n">formatted_dataset</span> <span class="o">=</span> <span class="n">formatted_dataset</span><span class="o">.</span><span class="n">remove_columns</span><span class="p">(</span>
+    <span class="p">[</span><span class="n">col</span> <span class="k">for</span> <span class="n">col</span> <span class="ow">in</span> <span class="n">formatted_dataset</span><span class="o">.</span><span class="n">column_names</span> <span class="k">if</span> <span class="n">col</span> <span class="o">!=</span> <span class="s2">&quot;text&quot;</span><span class="p">]</span>
+<span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Formatted example: </span><span class="si">{</span><span class="n">formatted_dataset</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s1">&#39;text&#39;</span><span class="p">][:</span><span class="mi">200</span><span class="p">]</span><span class="si">}</span><span class="s2">...&quot;</span><span class="p">)</span>
+</code></pre>
+<details>
+<summary>输出</summary>
+<pre><code class="language-python"><span class="o">===</span> <span class="n">PREPARING</span> <span class="n">DATASET</span> <span class="o">===</span>
+<span class="n">Training</span> <span class="n">examples</span><span class="p">:</span> <span class="mi">1000</span>
+<span class="n">Example</span><span class="p">:</span> <span class="p">{</span><span class="s1">&#39;messages&#39;</span><span class="p">:</span> <span class="p">[{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;Solve the problem step by step.&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;system&#39;</span><span class="p">},</span> <span class="p">{</span><span class="s1">&#39;content&#39;</span><span class="p">:</span> <span class="s1">&#39;Natalia sold clips to 48 of her friends in April, and then she sold half as many clips in May. How many clips did Natalia sell altogether in April and May?&#39;</span><span class="p">,</span> <span class="s1">&#39;role&#39;</span><span class="p">:</span> <span class="s1">&#39;user&#39;</span><span class="p">}]}</span>
+<span class="n">Formatted</span> <span class="n">example</span><span class="p">:</span> <span class="n">You</span> <span class="n">are</span> <span class="n">a</span> <span class="n">math</span> <span class="n">tutor</span><span class="o">.</span> <span class="n">Solve</span> <span class="n">problems</span> <span class="n">step</span> <span class="n">by</span> <span class="n">step</span><span class="o">.</span> <span class="n">Natalia</span> <span class="n">sold</span> <span class="n">clips</span> <span class="n">to</span> <span class="mi">48</span> <span class="n">of</span> <span class="n">her</span> <span class="n">friends</span> <span class="ow">in</span> <span class="n">April</span><span class="p">,</span> <span class="ow">and</span> <span class="n">then</span> <span class="n">she</span> <span class="n">sold</span> <span class="n">half</span> <span class="k">as</span> <span class="n">many</span> <span class="n">clips</span> <span class="ow">in</span> <span class="n">May</span><span class="o">.</span> <span class="n">How</span> <span class="n">many</span> <span class="n">clips</span> <span class="n">did</span> <span class="n">Natalia</span> <span class="n">sell</span> <span class="n">altogether</span> <span class="ow">in</span> <span class="n">April</span> <span class="ow">and</span> <span class="n">May</span><span class="err">?</span><span class="o">...</span>
+</code></pre>
+</details>
+<h3 id="training-configuration">配置训练</h3>
+<p>配置 SFT 的关键参数，包括 batch size（批大小）、sequence length（序列长度）、learning rate（学习率）、日志记录和保存频率。还可以按需开启跟踪和 Hub 集成。</p>
+<pre><code class="language-python"><span class="c1"># Configure training parameters</span>
+<span class="n">training_config</span> <span class="o">=</span> <span class="n">SFTConfig</span><span class="p">(</span>
+    <span class="c1"># Model and data</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;./</span><span class="si">{</span><span class="n">new_model_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+    <span class="n">dataset_text_field</span><span class="o">=</span><span class="s2">&quot;text&quot;</span><span class="p">,</span>
+    <span class="n">max_length</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span>
+    
+    <span class="c1"># Training hyperparameters</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>  <span class="c1"># Adjust based on your GPU memory</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-5</span><span class="p">,</span>
+    <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>  <span class="c1"># Start with 1 epoch</span>
+    <span class="n">max_steps</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>  <span class="c1"># Limit steps for demo</span>
+    
+    <span class="c1"># Optimization</span>
+    <span class="n">warmup_steps</span><span class="o">=</span><span class="mi">50</span><span class="p">,</span>
+    <span class="n">weight_decay</span><span class="o">=</span><span class="mf">0.01</span><span class="p">,</span>
+    <span class="n">optim</span><span class="o">=</span><span class="s2">&quot;adamw_torch&quot;</span><span class="p">,</span>
+    
+    <span class="c1"># Logging and saving</span>
+    <span class="n">logging_steps</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+    <span class="n">save_steps</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">eval_steps</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+    <span class="n">save_total_limit</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    
+    <span class="c1"># Memory optimization</span>
+    <span class="n">dataloader_num_workers</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">group_by_length</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>  <span class="c1"># Group similar length sequences</span>
+    
+    <span class="c1"># Hugging Face Hub integration</span>
+    <span class="n">push_to_hub</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>  <span class="c1"># Set to True to upload to Hub</span>
+    <span class="n">hub_model_id</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;your-username/</span><span class="si">{</span><span class="n">new_model_name</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span>
+    
+    <span class="c1"># Experiment tracking</span>
+    <span class="n">report_to</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;trackio&quot;</span><span class="p">],</span>  <span class="c1"># Use trackio for experiment tracking</span>
+    <span class="n">run_name</span><span class="o">=</span><span class="sa">f</span><span class="s2">&quot;</span><span class="si">{</span><span class="n">new_model_name</span><span class="si">}</span><span class="s2">-training&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Training configuration set!&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Effective batch size: </span><span class="si">{</span><span class="n">training_config</span><span class="o">.</span><span class="n">per_device_train_batch_size</span><span class="w"> </span><span class="o">*</span><span class="w"> </span><span class="n">training_config</span><span class="o">.</span><span class="n">gradient_accumulation_steps</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<pre><code class="language-python"><span class="n">Training</span> <span class="n">configuration</span> <span class="nb">set</span><span class="err">!</span>
+<span class="n">Effective</span> <span class="n">batch</span> <span class="n">size</span><span class="p">:</span> <span class="mi">4</span>
+</code></pre>
+<h3 id="optional-train-with-lora-peft-memory-efficient">可选：使用 LoRA / PEFT 节省训练显存</h3>
+<p>如果 GPU 显存有限，或想加快迭代，可以通过 PEFT 使用 LoRA。这种方法冻结 base model，只训练少量 adapter（适配器）权重。部署时可以继续使用 adapter，也可以将其合并到模型。</p>
+<pre><code class="language-python"><span class="c1"># LoRA configuration with PEFT</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span>
+
+<span class="n">peft_config</span> <span class="o">=</span> <span class="n">LoraConfig</span><span class="p">(</span>
+    <span class="n">r</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">lora_alpha</span><span class="o">=</span><span class="mi">16</span><span class="p">,</span>
+    <span class="n">lora_dropout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
+    <span class="n">bias</span><span class="o">=</span><span class="s2">&quot;none&quot;</span><span class="p">,</span>
+    <span class="n">task_type</span><span class="o">=</span><span class="s2">&quot;CAUSAL_LM&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># Create SFTTrainer with LoRA enabled</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span>
+
+<span class="n">lora_trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">formatted_dataset</span><span class="p">,</span>  <span class="c1"># dataset with a &quot;text&quot; field or messages + dataset_text_field in config</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">training_config</span><span class="p">,</span>
+    <span class="n">peft_config</span><span class="o">=</span><span class="n">peft_config</span><span class="p">,</span>  <span class="c1"># &lt;&lt; enable LoRA</span>
+<span class="p">)</span>
+
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;Starting LoRA training…&quot;</span><span class="p">)</span>
+<span class="n">lora_trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre>
+<h3 id="step-4-initialize-sfttrainer-and-train">第 4 步：初始化 SFTTrainer 并训练</h3>
+<p>创建 trainer 实例，记录训练前的生成结果作为 baseline（基线），调用 <code>train()</code> 开始训练，并把生成的 checkpoint（检查点）保存到配置的输出目录。</p>
+<pre><code class="language-python">
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">formatted_dataset</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre>
+<p>现在可以训练模型。</p>
+<pre><code class="language-python"><span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre>
+<h3 id="test-the-fine-tuned-model">测试 Fine-Tuned Model</h3>
+<p>最后，用同一个 prompt 重新生成回答，对比训练前后的输出内容。还可以按需将模型推送到 Hub，与他人共享。</p>
+<pre><code class="language-python"><span class="c1"># Test the fine-tuned model</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;=== AFTER TRAINING ===&quot;</span><span class="p">)</span>
+<span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+    <span class="n">outputs</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span>
+        <span class="o">**</span><span class="n">inputs</span><span class="p">,</span>
+        <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+        <span class="n">temperature</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span>
+        <span class="n">do_sample</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">pad_token_id</span><span class="o">=</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">eos_token_id</span>
+    <span class="p">)</span>
+    <span class="n">response</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">response</span><span class="p">[</span><span class="nb">len</span><span class="p">(</span><span class="n">formatted_prompt</span><span class="p">):])</span>
+
+<span class="c1"># Optional: Push to Hugging Face Hub</span>
+<span class="k">if</span> <span class="n">training_config</span><span class="o">.</span><span class="n">push_to_hub</span><span class="p">:</span>
+    <span class="n">trainer</span><span class="o">.</span><span class="n">push_to_hub</span><span class="p">(</span>
+        <span class="n">commit_message</span><span class="o">=</span><span class="s2">&quot;Fine-tuned SmolLM3 with custom dataset&quot;</span><span class="p">,</span>
+        <span class="n">tags</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;smol-course&quot;</span><span class="p">,</span> <span class="s2">&quot;sft&quot;</span><span class="p">,</span> <span class="s2">&quot;instruction-tuning&quot;</span><span class="p">]</span>
+    <span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;Model pushed to Hub: </span><span class="si">{</span><span class="n">training_config</span><span class="o">.</span><span class="n">hub_model_id</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre>
+<hr />
+<h2 id="exercise-4-production-workflow-with-trl-cli">练习 4：使用 TRL CLI 的生产流程</h2>
+<p>此前的练习深入介绍了如何使用 TRL 的 Python API 进行 fine-tuning，也查看了输入和生成的数据。这次练习将使用 TRL CLI 对模型进行 fine-tuning。这是生产环境中最常见的 fine-tuning 方式。</p>
+<p>我们可以定义一条 TRL CLI 命令对模型进行 fine-tuning，并用 <code>trl sft</code> 运行。CLI 命令和 Python API 共用相同的配置选项。</p>
+<p>我们已经预处理了 SmolTalk2 的 <code>smoltalk_everyday_convs_reasoning_Qwen3_32B_think</code> subset，以便通过 TRL CLI 使用。</p>
+<pre><code class="language-bash"><span class="c1"># Fine-tune SmolLM3 using TRL CLI</span>
+trl<span class="w"> </span>sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--model_name_or_path<span class="w"> </span>HuggingFaceTB/SmolLM3-3B-Base<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--dataset_name<span class="w"> </span>HuggingFaceTB/smoltalk2_everyday_convs_think<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output_dir<span class="w"> </span>./smollm3-sft-cli<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--per_device_train_batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--gradient_accumulation_steps<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--learning_rate<span class="w"> </span>5e-5<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--num_train_epochs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_length<span class="w"> </span><span class="m">2048</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--logging_steps<span class="w"> </span><span class="m">10</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--save_steps<span class="w"> </span><span class="m">500</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--warmup_steps<span class="w"> </span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--bf16<span class="w"> </span>True<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--push_to_hub<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--hub_model_id<span class="w"> </span>your-username/smollm3-sft-cli
+</code></pre>
+<p>为了使用方便并能复现实验，还可以创建专门用于 fine-tuning 的配置文件。例如，可以创建名为 <code>sft_config.yaml</code> 的文件，写入以下内容：</p>
+<pre><code class="language-yaml"><span class="c1"># Model and dataset</span>
+<span class="nt">model_name_or_path</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HuggingFaceTB/SmolLM3-3B-Base</span>
+<span class="nt">dataset_name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">HuggingFaceTB/smoltalk2_everyday_convs_think</span>
+<span class="nt">output_dir</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">./smollm3-advanced-sft</span>
+
+<span class="c1"># Training hyperparameters</span>
+<span class="nt">per_device_train_batch_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="nt">gradient_accumulation_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="nt">learning_rate</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3e-5</span>
+<span class="nt">num_train_epochs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+<span class="nt">max_length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4096</span>
+
+<span class="c1"># Optimization</span>
+<span class="nt">warmup_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">200</span>
+<span class="nt">weight_decay</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.01</span>
+<span class="nt">optim</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">adamw_torch</span>
+<span class="nt">lr_scheduler_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cosine</span>
+
+<span class="c1"># Memory and performance</span>
+<span class="nt">bf16</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">dataloader_num_workers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="nt">group_by_length</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">remove_unused_columns</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+
+<span class="c1"># Logging and evaluation</span>
+<span class="nt">logging_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">25</span>
+<span class="nt">eval_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">250</span>
+<span class="nt">save_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span>
+<span class="nt">eval_strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">steps</span>
+<span class="nt">load_best_model_at_end</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">metric_for_best_model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">eval_loss</span>
+
+<span class="c1"># Hub integration</span>
+<span class="nt">push_to_hub</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">hub_model_id</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">your-username/smollm3-advanced</span>
+<span class="nt">hub_strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">every_save</span>
+</code></pre>
+<p>可以将这个文件提交到 repository，由 Git 跟踪。</p>
+<pre><code class="language-bash"><span class="c1"># Run training with config file</span>
+trl<span class="w"> </span>sft<span class="w"> </span>--config<span class="w"> </span>sft_config.yaml
+</code></pre>
+<h3 id="troubleshooting">排查问题</h3>
+<p><strong>如果出现 GPU 显存不足错误：</strong></p>
+<ul>
+<li>将 <code>per_device_train_batch_size</code> 降至 1</li>
+<li>将 <code>max_length</code> 降至 1024 或 512</li>
+<li>用 <code>torch.cuda.empty_cache()</code> 清理 GPU 显存</li>
+</ul>
+<p><strong>如果模型加载失败：</strong></p>
+<ul>
+<li>检查网络连接</li>
+<li>尝试用 <code>device_map=&quot;cpu&quot;</code> 在 CPU 上加载</li>
+<li>使用较小的模型测试，例如 <code>HuggingFaceTB/SmolLM3-1.7B</code></li>
+</ul>
+<p><strong>如果训练失败：</strong></p>
+<ul>
+<li>确认 dataset 的格式正确</li>
+<li>检查各个样本，确保长度适中</li>
+<li>监测 training loss（训练损失），它应持续下降</li>
+</ul>
+<h2 id="conclusion">小结</h2>
+<p>恭喜你完成了整套实践练习，内容包括：</p>
+<ul>
+<li>SmolLM3 的 Chat Template 系统和两种 reasoning 模式</li>
+<li>dataset 的处理与准备</li>
+<li>使用 Python API 进行 Supervised Fine-Tuning</li>
+<li>使用 CLI 工具的生产流程</li>
+<li>distributed training（分布式训练）的配置</li>
+</ul>
+<p>这些技能是构建复杂 instruction-tuned model（经过指令微调的模型）的基础。接下来的单元会介绍 Preference Alignment（偏好对齐）、Parameter-Efficient Fine-Tuning（参数高效微调）和高级 evaluation（评估）技术。</p>
+<h2 id="resources-for-further-learning">延伸学习资料</h2>
+<ul>
+<li><a href="https://huggingface.co/docs/trl">TRL 文档</a>：完整参考</li>
+<li><a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B">SmolLM3 Model Card</a>：模型详情</li>
+<li><a href="https://huggingface.co/datasets/HuggingFaceTB/smoltalk2">SmolTalk2 Dataset</a>：训练数据</li>
+<li><a href="https://huggingface.co/models">Hugging Face Hub</a>：分享你的模型</li>
+<li><a href="https://discord.gg/UrrTSsSyjb">Discord 社区</a>：获取帮助并参与讨论</li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/4.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/3a/"><small>上一节</small>LoRA 与 PEFT</a><a href="../../unit1/5/"><small>下一节</small>使用 Hugging Face Jobs 训练</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#learning-objectives">学习目标</a><a class="h2" href="#exercise-1-exploring-smollm3-s-chat-templates">练习 1：探索 SmolLM3 的 Chat Templates</a><a class="h3" href="#environment-setup">配置环境</a><a class="h3" href="#load-smollm3-models">加载 SmolLM3 模型</a><a class="h3" href="#explore-chat-template-formatting">探索 Chat Template 的格式</a><a class="h3" href="#compare-base-vs-instruct-model-responses">比较 Base Model 和 Instruct Model 的回答</a><a class="h3" href="#test-dual-mode-reasoning">测试两种 Reasoning 模式</a><a class="h2" href="#15-24">15× 24</a><a class="h2" href="#15-24-2">15× 24</a><a class="h2" href="#15-24-3">15× 24</a><a class="h2" href="#60-15-4-300-15-20">60  (15 × 4)300 (15 × 20)</a><a class="h2" href="#15-24-4">15× 24</a><a class="h2" href="#60-15-4-300-15-20-2">60  (15 × 4)300 (15 × 20)</a><a class="h3" href="#validation">验证</a><a class="h2" href="#exercise-2-dataset-processing-for-sft">练习 2：为 SFT 处理 Dataset</a><a class="h3" href="#explore-the-smoltalk2-dataset">探索 SmolTalk2 Dataset</a><a class="h3" href="#process-different-dataset-types">处理不同类型的 Dataset</a><a class="h3" href="#apply-chat-templates-to-datasets">将 Chat Templates 应用于 Dataset</a><a class="h2" href="#exercise-3-fine-tuning-smollm3-with-sfttrainer">练习 3：使用 SFTTrainer 对 SmolLM3 进行 Fine-Tuning</a><a class="h3" href="#step-1-setup-and-model-loading">第 1 步：配置环境并加载模型</a><a class="h3" href="#dataset-preparation">准备 Dataset</a><a class="h3" href="#training-configuration">配置训练</a><a class="h3" href="#optional-train-with-lora-peft-memory-efficient">可选：使用 LoRA / PEFT 节省训练显存</a><a class="h3" href="#step-4-initialize-sfttrainer-and-train">第 4 步：初始化 SFTTrainer 并训练</a><a class="h3" href="#test-the-fine-tuned-model">测试 Fine-Tuned Model</a><a class="h2" href="#exercise-4-production-workflow-with-trl-cli">练习 4：使用 TRL CLI 的生产流程</a><a class="h3" href="#troubleshooting">排查问题</a><a class="h2" href="#conclusion">小结</a><a class="h2" href="#resources-for-further-learning">延伸学习资料</a></aside></div>
+</body></html>

@@ -1,0 +1,48 @@
+- title: "0. 课程导读"
+  sections:
+  - local: unit0/1
+    title: 欢迎来到 Fine-Tuning 课程
+
+- title: "1. Instruction Tuning"
+  sections:
+  - local: unit1/1
+    title: Instruction Tuning 入门
+  - local: unit1/2
+    title: Chat Templates
+  - local: unit1/3
+    title: Supervised Fine-Tuning
+  - local: unit1/3a
+    title: LoRA 与 PEFT
+  - local: unit1/4
+    title: 动手练习
+  - local: unit1/5
+    title: 使用 Hugging Face Jobs 训练
+  - local: unit1/6
+    title: 提交期末项目
+
+- title: "2. Preference Alignment"
+  sections:
+  - local: unit2/1
+    title: Preference Alignment 入门
+  - local: unit2/2
+    title: Direct Preference Optimization (DPO)
+  - local: unit2/3
+    title: DPO 进阶技术
+  - local: unit2/4
+    title: DPO 动手实践
+
+- title: "3. Vision Language Models"
+  sections:
+  - local: unit3/1
+    title: Vision Language Models 入门
+  - local: unit3/2
+    title: 使用预训练 VLM
+  - local: unit3/3
+    title: VLM Fine-Tuning
+  - local: unit3/4
+    title: VLM Fine-Tuning 动手练习
+
+- title: "4. Model Evaluation"
+  sections:
+  - local: unit4/1
+    title: 即将推出！

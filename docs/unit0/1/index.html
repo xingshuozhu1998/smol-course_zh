@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>欢迎来到 🤗 smol-course · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit0/1/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit0/1">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details open><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/" aria-current="page">欢迎来到 Fine-Tuning 课程</a></details><details><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">0. 课程导读</div><article><h1 id="welcome-to-the-smol-course">欢迎来到 🤗 smol-course</h1>
+<p><img src="../../assets/banner.png" alt="Fine-Tuning 课程封面" /></p>
+<p>欢迎学习这门小而全的 <strong>Language Model Fine-Tuning（语言模型微调）</strong> 课程！</p>
+<p>这门免费课程将带你<strong>从入门到精通</strong>，逐步理解、实践和优化 Large Language Model（LLM，大语言模型）的 Fine-Tuning 技术。</p>
+<p>本单元将帮助你做好开课准备：</p>
+<ul>
+<li>了解<strong>课程大纲</strong>。</li>
+<li><strong>熟悉证书的获取方式和课程进度安排</strong>。</li>
+<li>认识课程团队。</li>
+<li>创建你的<strong>账号</strong>。</li>
+<li><strong>加入我们的 Discord 服务器</strong>，认识老师和同学。</li>
+</ul>
+<p>开始吧！</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>这门课篇幅短、节奏快，适合希望迅速掌握 LLM Fine-Tuning 的软件开发者和工程师。如果这门课的定位或节奏不适合你，可以学习 <a href="https://huggingface.co/learn/llm-course/">LLM Course</a>。</p>
+</blockquote>
+<h2 id="what-to-expect-from-this-course">这门课能学到什么？</h2>
+<p>在这门课中，你将：</p>
+<ul>
+<li>📖 学习 Instruction Tuning（指令微调）、Supervised Fine-Tuning（监督微调）、Preference Alignment（偏好对齐）、Evaluation（评估）和 Vision Language Models（视觉语言模型）等主题。</li>
+<li>🧑‍💻 学习使用 TRL 和 Transformers 等成熟的 Fine-Tuning 框架和工具。</li>
+<li>💾 分享自己的项目，探索社区成员通过 Fine-Tuning 构建的应用。</li>
+<li>🏆 参加挑战，评估自己的模型，并与其他同学的 Fine-Tuned Model 比较成绩。</li>
+<li>🎓 完成作业，获得结业证书。</li>
+</ul>
+<p>课程结束时，你将掌握<strong>如何有效地对 Language Model（语言模型）做 Fine-Tuning，以及如何用最新的 Fine-Tuning 技术构建专用 AI 应用</strong>。</p>
+<p>记得<a href="https://huggingface.co/smol-course"><strong>报名参加课程！</strong></a></p>
+<h2 id="what-does-the-course-look-like">课程如何安排？</h2>
+<p>课程包含以下几部分：</p>
+<ul>
+<li><em>基础单元</em>：学习 Fine-Tuning 的<strong>概念和理论</strong>。</li>
+<li><em>动手练习</em>：在预先配置好的环境中，学习<strong>使用成熟的 Fine-Tuning 框架</strong>，让模型适应你的任务。</li>
+<li><em>应用作业</em>：选择一个现实问题，用学过的概念解决它。</li>
+<li><em>合作内容</em>：Hugging Face 与合作伙伴一起介绍最新的 Fine-Tuning 实现与工具。</li>
+</ul>
+<p><strong>这门课会随大家的反馈和贡献持续更新！</strong> 欢迎在 GitHub 提交 issue 或 Pull Request，也欢迎在 Discord 服务器参与讨论。</p>
+<h2 id="what-s-the-syllabus">课程大纲有哪些内容？</h2>
+<p>下面是<strong>课程总纲</strong>。每个单元发布时会提供更详细的主题清单。</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>主题</th>
+<th>内容</th>
+<th>发布时间</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Instruction Tuning</td>
+<td>Supervised Fine-Tuning、Chat Templates 和 Instruction Following</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Evaluation</td>
+<td>Benchmarks（基准评测）和面向特定领域的自定义 Evaluation</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Preference Alignment</td>
+<td>使用 DPO（Direct Preference Optimization，直接偏好优化）等算法让模型与人类偏好对齐。</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Vision Language Models</td>
+<td>调整和使用 Multimodal Models（多模态模型）</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Reinforcement Learning</td>
+<td>使用 Reinforcement Learning 中的 Policy（策略）优化模型。</td>
+<td>10 月</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Synthetic Data</td>
+<td>为特定领域生成 Synthetic Datasets（合成数据集）</td>
+<td>11 月</td>
+</tr>
+<tr>
+<td>7</td>
+<td>颁奖典礼</td>
+<td>展示项目，共同庆祝结业</td>
+<td>12 月</td>
+</tr>
+</tbody>
+</table>
+<h2 id="what-are-the-prerequisites">需要哪些基础？</h2>
+<p>为了顺利跟上课程，你需要：</p>
+<ul>
+<li>对 AI 和 LLM 的基本概念有所了解</li>
+<li>熟悉 Python 编程和 Machine Learning（机器学习）基础</li>
+<li>有使用 PyTorch 或类似 Deep Learning（深度学习）框架的经验</li>
+<li>理解 Transformer 架构的基础知识</li>
+</ul>
+<p>如果你还没有这些基础，可以从 <a href="https://huggingface.co/learn/llm-course/">LLM Course</a> 开始。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>如果你已经理解 LLM 和 Transformer 的基本概念，现在就可以开始，无须先修完上面提到的课程。</p>
+</blockquote>
+<h2 id="what-tools-do-i-need">需要哪些工具？</h2>
+<p>只需要两样：</p>
+<ul>
+<li><em>一台计算机</em>，可以联网，最好能使用 GPU（<a href="https://huggingface.co/pro">Hugging Face Pro</a> 也很适合）。</li>
+<li><em>一个账号</em>，用来访问课程资源和创建项目。如果还没有账号，可以<a href="https://huggingface.co/join">在这里</a>免费注册。</li>
+</ul>
+<h2 id="the-certification-process">如何获得证书？</h2>
+<p>你可以选择_旁听_，也可以参加课程活动，<em>获得我们颁发的两种证书之一</em>。旁听者可以参加所有挑战，也可以按自己的意愿完成作业，<strong>无须另行告知我们</strong>。</p>
+<p>获取证书<strong>完全免费</strong>：</p>
+<ul>
+<li><em>基础证书</em>：完成第 1 单元即可。适合希望掌握 Instruction Tuning 基础、暂时不打算构建进阶应用的同学。</li>
+<li><em>结业证书</em>：完成所有单元并提交期末项目。适合想通过实践展示 Fine-Tuning 技术掌握程度的同学。</li>
+</ul>
+<h2 id="what-is-the-recommended-pace">建议以什么进度学习？</h2>
+<p>课程按<strong>每周完成一章、每周投入约 3–4 小时</strong>设计。</p>
+<p>课程设有截止日期，可参考下面的进度安排：</p>
+<p><img src="../../assets/schedule.png" alt="Fine-Tuning 课程进度表" /></p>
+<h2 id="how-to-get-the-most-out-of-the-course">怎样充分利用这门课？</h2>
+<p>我们有三条学习建议：</p>
+<ol>
+<li><a href="https://discord.gg/UrrTSsSyjb">加入 Discord 学习小组</a>：结伴学习更轻松。先加入 Discord 服务器并验证账号，即可参加小组。</li>
+<li><strong>完成测验和作业</strong>：通过动手实践和自我评估来巩固所学。</li>
+<li><strong>制订学习计划</strong>：参考课程建议的进度，或制订适合自己的时间表。</li>
+</ol>
+<p><img src="https://huggingface.co/datasets/mcp-course/images/resolve/main/unit0/3.png" alt="课程学习建议" /></p>
+<h2 id="who-are-we">课程团队</h2>
+<p>作者介绍：</p>
+<h3 id="ben-burtenshaw">Ben Burtenshaw</h3>
+<p>Ben 是 Hugging Face 的 Machine Learning Engineer（机器学习工程师），专注于通过 Post-Training（后训练）和 Agentic 方法（让模型自主规划和执行任务的方法）构建 LLM 应用。<a href="https://huggingface.co/burtenshaw">在 Hub 上关注 Ben</a>，查看他的最新项目。</p>
+<h2 id="acknowledgments">致谢</h2>
+<p>感谢以下个人和合作伙伴为课程提供的贡献与支持：</p>
+<ul>
+<li><a href="https://huggingface.co/docs/transformers">Hugging Face Transformers</a></li>
+<li><a href="https://huggingface.co/docs/trl">TRL (Transformer Reinforcement Learning)</a></li>
+<li><a href="https://huggingface.co/docs/peft">PEFT (Parameter-Efficient Fine-Tuning)</a></li>
+</ul>
+<h2 id="i-found-a-bug-or-i-want-to-improve-the-course">发现问题，或想改进课程？</h2>
+<p>欢迎大家<strong>参与贡献</strong> 🤗</p>
+<ul>
+<li>如果你_在 notebook 中发现了 bug 🐛_，请<a href="https://github.com/huggingface/smol-course/issues/new">提交 issue</a> 并<strong>描述问题</strong>。</li>
+<li>如果你_想改进课程_，可以<a href="https://github.com/huggingface/smol-course/pulls">提交 Pull Request</a>。</li>
+<li>如果你_想添加一整节或一个新单元_，请先<a href="https://github.com/huggingface/smol-course/issues/new">提交 issue</a>，<strong>在动笔前介绍想写的内容，以便我们提供指导</strong>。</li>
+</ul>
+<h2 id="i-still-have-questions">还有疑问？</h2>
+<p>请在 Discord 服务器的 #fine-tuning-course-questions 频道提问。</p>
+<p>准备就绪，开始学习吧 ⛵</p>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit0/1.mdx">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/1/"><small>下一节</small>Instruction Tuning 入门</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#what-to-expect-from-this-course">这门课能学到什么？</a><a class="h2" href="#what-does-the-course-look-like">课程如何安排？</a><a class="h2" href="#what-s-the-syllabus">课程大纲有哪些内容？</a><a class="h2" href="#what-are-the-prerequisites">需要哪些基础？</a><a class="h2" href="#what-tools-do-i-need">需要哪些工具？</a><a class="h2" href="#the-certification-process">如何获得证书？</a><a class="h2" href="#what-is-the-recommended-pace">建议以什么进度学习？</a><a class="h2" href="#how-to-get-the-most-out-of-the-course">怎样充分利用这门课？</a><a class="h2" href="#who-are-we">课程团队</a><a class="h3" href="#ben-burtenshaw">Ben Burtenshaw</a><a class="h2" href="#acknowledgments">致谢</a><a class="h2" href="#i-found-a-bug-or-i-want-to-improve-the-course">发现问题，或想改进课程？</a><a class="h2" href="#i-still-have-questions">还有疑问？</a></aside></div>
+</body></html>

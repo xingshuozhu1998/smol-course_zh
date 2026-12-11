@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>使用 SmolLM3 进行 Supervised Fine-Tuning · smol-course 中文版</title><link rel="canonical" href="https://xingshuozhu1998.github.io/smol-course_zh/unit1/3/"><link rel="stylesheet" href="../../assets/reader.css"><link rel="stylesheet" href="../../assets/code.css"><script defer src="../../assets/reader.js"></script></head>
+<body><a class="skip" href="#main">跳到正文</a><header><div class="top"><a class="brand" href="../../"><img src="../../assets/huggingface.svg" alt="" width="29" height="27"> smol-course <span>中文版</span></a><div class="toplinks"><a href="https://huggingface.co/learn/smol-course/unit1/3">英文原文</a><a href="https://github.com/xingshuozhu1998/smol-course_zh">GitHub</a><button id="menu" aria-controls="chapters" aria-expanded="false">课程目录</button></div></div></header>
+<div class="layout"><nav id="chapters" aria-label="课程目录"><div class="nav-head">课程目录</div><label class="search"><span>搜索章节</span><input id="search" type="search" placeholder="搜索章节…" aria-label="搜索章节"></label><p id="empty" hidden>没有匹配的章节</p><details><summary>0. 课程导读</summary><a data-lesson href="../../unit0/1/">欢迎来到 Fine-Tuning 课程</a></details><details open><summary>1. Instruction Tuning</summary><a data-lesson href="../../unit1/1/">Instruction Tuning 入门</a><a data-lesson href="../../unit1/2/">Chat Templates</a><a data-lesson href="../../unit1/3/" aria-current="page">Supervised Fine-Tuning</a><a data-lesson href="../../unit1/3a/">LoRA 与 PEFT</a><a data-lesson href="../../unit1/4/">动手练习</a><a data-lesson href="../../unit1/5/">使用 Hugging Face Jobs 训练</a><a data-lesson href="../../unit1/6/">提交期末项目</a></details><details><summary>2. Preference Alignment</summary><a data-lesson href="../../unit2/1/">Preference Alignment 入门</a><a data-lesson href="../../unit2/2/">Direct Preference Optimization (DPO)</a><a data-lesson href="../../unit2/3/">DPO 进阶技术</a><a data-lesson href="../../unit2/4/">DPO 动手实践</a></details><details><summary>3. Vision Language Models</summary><a data-lesson href="../../unit3/1/">Vision Language Models 入门</a><a data-lesson href="../../unit3/2/">使用预训练 VLM</a><a data-lesson href="../../unit3/3/">VLM Fine-Tuning</a><a data-lesson href="../../unit3/4/">VLM Fine-Tuning 动手练习</a></details><details><summary>4. Model Evaluation</summary><a data-lesson href="../../unit4/1/">即将推出！</a></details></nav>
+<main id="main"><div class="crumb">1. Instruction Tuning</div><article><h1 id="supervised-fine-tuning-with-smollm3">使用 SmolLM3 进行 Supervised Fine-Tuning</h1>
+<p>Supervised Fine-Tuning（SFT，监督微调）是 Instruction Tuning（指令微调）的基础。它能把 base model（基础模型）调整为遵循指令的助手。本节将介绍如何使用实际的 dataset（数据集）和适用于生产的工具对 <strong>SmolLM3</strong> 进行 fine-tuning（微调）。</p>
+<h2 id="what-is-supervised-fine-tuning">什么是 Supervised Fine-Tuning？</h2>
+<p>SFT 是在特定任务的带标注 dataset 上继续训练预训练模型的过程，可以把它理解为一种专门训练：</p>
+<ul>
+<li>Pre-training（预训练）使模型具备一般的语言理解能力，类似学习阅读。</li>
+<li>Supervised Fine-Tuning 教会模型特定的技能与行为，类似学习执行某项任务。</li>
+</ul>
+<p>SFT 主要是为了<strong>调整模型运用已有知识的方式</strong>。预训练模型已经理解语言和语法，并吸收了大量事实信息。SFT 会把这些通用能力应用到特定的使用方式、回答风格和任务要求上。</p>
+<p>这种方法可以利用 pre-training 学到的丰富表征，所需算力也远少于从头训练。模型学会识别指令模式、维持对话上下文、遵循安全规范，以及按要求的格式生成回答。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>开始 SFT 前，先考虑现成的 instruction-tuned model（经过指令微调的模型）配合精心设计的 prompt（提示）能否满足你的场景。SFT 需要相当多的算力和工程投入，适合在现有模型配合 prompt 仍不足以满足需求时使用。有关这一决策过程，详见 <a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a>。</p>
+</blockquote>
+<h3 id="the-smollm3-sft-journey">SmolLM3 的 SFT 流程</h3>
+<p>SmolLM3 遵循指令的能力来自多阶段训练：</p>
+<ol>
+<li><strong>Base Model</strong>（<code>SmolLM3-3B-Base</code>）：使用 11 万亿个通用文本 token 训练</li>
+<li><strong>SFT 训练</strong>：在包括 SmolTalk2 在内的精选 instruction dataset（指令数据集）上进行 fine-tuning</li>
+<li><strong>Preference Alignment（偏好对齐）</strong>：使用 APO（Anchored Preference Optimization，锚定偏好优化）等技术进一步调整</li>
+</ol>
+<p>这些阶段使模型既掌握广泛的知识，又能给出有帮助的回答。</p>
+<h2 id="why-sft-works-the-science-behind-it">SFT 为什么有效</h2>
+<p>SFT 一边利用 pre-training 学到的丰富表征，一边调整模型的行为模式。进行 SFT 时，在特定任务的样本上用 gradient descent（梯度下降）对模型参数进行 fine-tuning。这会细微地改变模型处理和生成文本的方式，并对其行为产生重要影响。</p>
+<p>具体来说，这一过程涉及几个机制：</p>
+<p><strong>行为适配</strong>：模型学习识别指令模式并做出恰当回应。这包括更新 attention mechanism（注意力机制），使其关注语言中的指令线索，以及调整输出分布，提高所需回答的概率。研究表明，Instruction Tuning 主要改变模型可观察到的行为，对底层知识的影响较小 <a href="https://huggingface.co/papers/2109.01652">(Wei et al., 2021)</a>。</p>
+<p><strong>任务专门化</strong>：模型学习如何在特定情境中运用已有知识。SFT 主要调整现成的能力，因此效率远高于 pre-training。研究表明，大部分事实知识来自 pre-training，而 SFT 教会模型如何恰当地组织和呈现这些知识 <a href="https://huggingface.co/papers/2203.02155">(Ouyang et al., 2022)</a>。</p>
+<p><strong>Safety Alignment（安全对齐）</strong>：通过接触精心筛选的样本，模型学会给出更有帮助、更无害、更诚实的回答，包括识别哪些内容适合在特定情况下提供，哪些应该避免。InstructGPT <a href="https://huggingface.co/papers/2203.02155">(Ouyang et al., 2022)</a> 和 Constitutional AI <a href="https://huggingface.co/papers/2204.05862">(Bai et al., 2022)</a> 等工作验证了这种方法的效果。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>模型通过 pre-training 学到对世界的认识，SFT 则教会模型运用这些知识，做一个能为用户提供帮助的助手。</p>
+</blockquote>
+<p>从数学上看，SFT 会最小化模型预测与训练 dataset 中目标回答之间的 cross-entropy loss（交叉熵损失），逐步改变模型的概率分布，使它更倾向于生成训练样本中展示的回答类型。</p>
+<h2 id="when-to-use-supervised-fine-tuning">何时使用 Supervised Fine-Tuning</h2>
+<p>可以先问自己：「我的场景是否需要明显有别于通用对话的行为？」如果需要，SFT 可能有帮助。</p>
+<p>可以用下列问题判断 SFT 是否适合你的项目：</p>
+<ul>
+<li>是否试过用 prompt engineering（提示工程）来调整现有的 instruction-tuned model？</li>
+<li>是否需要靠 prompt 难以实现的一致输出格式？</li>
+<li>专业领域是否让通用模型难以胜任？</li>
+<li>是否有高质量的训练数据（至少 1,000 个样本）？</li>
+<li>是否有训练和 evaluation（评估）所需的算力？</li>
+</ul>
+<p>如果多数问题的回答是「是」，就值得考虑使用 SFT。</p>
+<h2 id="the-sft-process">SFT 流程</h2>
+<p>下面按步骤介绍如何进行 SFT，以获得高质量的结果：</p>
+<h3 id="1-dataset-preparation-and-selection">1. 准备和选择 Dataset</h3>
+<p>训练数据的质量是 SFT 成功的关键。Pre-training 往往较看重数据规模，SFT 更看重质量与相关性。Dataset 应包含能准确示范目标行为的输入与输出配对。</p>
+<p><strong>选择合适的 Dataset</strong>：</p>
+<ul>
+<li>SmolTalk2：用于训练 SmolLM3 的 dataset，包含高质量的指令和回答配对。</li>
+<li>特定领域的 dataset：用于医疗、法律、技术等专业应用。</li>
+<li>自定义 dataset：为特定场景自行筛选和整理的样本。</li>
+</ul>
+<p>每个训练样本应包括：</p>
+<ol>
+<li><strong>输入 prompt</strong>：用户的指令或问题</li>
+<li><strong>预期回答</strong>：理想的助手回答</li>
+<li><strong>上下文</strong>（可选）：所需的额外信息</li>
+</ol>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>Dataset 的规模可以按以下建议选择：</p>
+<ul>
+<li>最少：基本的 fine-tuning 使用 1,000 个高质量样本。</li>
+<li>推荐：10,000 个以上的样本有利于获得稳健表现。</li>
+<li>以质量优先：1,000 个精心筛选的样本往往胜过 10,000 个质量一般的样本。</li>
+</ul>
+<p>模型会模仿训练数据中的模式，请留出时间筛选和整理数据。</p>
+</blockquote>
+<h3 id="2-environment-setup-and-configuration">2. 设置和配置环境</h3>
+<p>搭建 SFT 环境需要较高的算力。主要选项如下：</p>
+<ol>
+<li><strong>本地 GPU</strong>：如果有显存至少 16 GB 的 GPU，就可以在本地训练模型。</li>
+<li><strong>Hugging Face Jobs</strong>：如果没有 GPU，也不想使用其他云服务商，可以用 Hugging Face Jobs。<a href="../../unit1/5/">下一节</a>会介绍具体做法。</li>
+<li><strong>Notebook GPU</strong>：如果习惯使用 Google Colab 之类的 notebook 服务，可以使用它们提供的 GPU。</li>
+<li><strong>云端 GPU</strong>：如果希望自行管理算力资源，可以选择 AWS、GCP 或 Azure 等云服务平台。</li>
+</ol>
+<p>硬件方面，你需要显存至少 16 GB 的 GPU，例如 NVIDIA RTX 4080 或 A10G。</p>
+<h3 id="3-training-configuration">3. 训练配置</h3>
+<p>选择合适的 hyperparameter（超参数）对 SFT 至关重要。目标是让模型有效学习，同时避免 overfitting（过拟合）或训练不稳定。下面介绍各参数及选择方法：</p>
+<p><strong>关键 Hyperparameter</strong>：</p>
+<p><strong>Learning Rate（学习率）</strong>（5e-5 至 1e-4）：控制每次更新时模型权重的变化幅度</p>
+<ul>
+<li>SmolLM3 可以从 5e-5 开始。这个设置偏保守，训练更稳定。</li>
+<li>过高：模型不稳定，loss（损失）可能振荡或突然变大。</li>
+<li>过低：模型学习很慢，可能无法在合理时间内收敛。</li>
+</ul>
+<p><strong>Batch Size（批大小）</strong>（4–16）：同时处理的样本数</p>
+<ul>
+<li>较大的 batch：gradient（梯度）更稳定，但占用更多 GPU 显存。</li>
+<li>较小的 batch：占用显存更少，但 gradient 噪声更多。</li>
+<li>可以通过 gradient accumulation（梯度累积）增大有效 batch size。</li>
+</ul>
+<p><strong>Max Sequence Length（最大序列长度）</strong>（2048–4096）：每个训练样本的 token 上限</p>
+<ul>
+<li>较长的 sequence：可以处理更复杂的对话。</li>
+<li>较短的 sequence：训练更快，占用显存更少。</li>
+<li>根据场景选择：参考目标对话的典型长度。</li>
+</ul>
+<p><strong>Training Steps（训练步数）</strong>（1000–5000）：参数更新的总次数</p>
+<ul>
+<li>取决于 dataset 规模：更多的数据通常需要更多步。</li>
+<li>监测 validation loss（验证损失）：停止改善时就结束训练。</li>
+<li>经验值：完整遍历 dataset 3–5 个 epoch（训练轮次）。</li>
+</ul>
+<p><strong>Warmup Steps（预热步数）</strong>（总步数的 10%）：训练开始时逐渐提高 learning rate</p>
+<ul>
+<li>防止训练初期不稳定，让模型逐步适应。</li>
+<li>大多数 SFT 任务通常设为 100–500 步。</li>
+</ul>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>SmolLM3 的 hyperparameter 初始设置：</p>
+<p>可以用以下 hyperparameter 启动训练：</p>
+<p><strong>Learning Rate</strong>：</p>
+<pre><code class="language-python"><span class="c1"># Conservative (stable, slower)</span>
+<span class="n">learning_rate</span> <span class="o">=</span> <span class="mf">5e-5</span>
+
+<span class="c1"># Balanced (recommended)</span>
+<span class="n">learning_rate</span> <span class="o">=</span> <span class="mf">1e-4</span>
+
+<span class="c1"># Aggressive (faster, less stable)</span>
+<span class="n">learning_rate</span> <span class="o">=</span> <span class="mf">2e-4</span>
+</code></pre>
+<p><strong>Batch Size</strong>：</p>
+<p>通过 gradient accumulation 可以减小单个 GPU 的 batch size。</p>
+<pre><code class="language-python"><span class="c1"># Limited GPU Memory</span>
+<span class="n">per_device_train_batch_size</span> <span class="o">=</span> <span class="mi">2</span>
+<span class="n">gradient_accumulation_steps</span> <span class="o">=</span> <span class="mi">8</span>
+
+<span class="c1"># Balanced GPU Memory</span>
+<span class="n">per_device_train_batch_size</span> <span class="o">=</span> <span class="mi">4</span>
+<span class="n">gradient_accumulation_steps</span> <span class="o">=</span> <span class="mi">4</span>
+
+<span class="c1"># More GPU Memory</span>
+<span class="n">per_device_train_batch_size</span> <span class="o">=</span> <span class="mi">8</span>
+<span class="n">gradient_accumulation_steps</span> <span class="o">=</span> <span class="mi">2</span>
+</code></pre>
+<p><strong>Max Sequence Length</strong>：</p>
+<pre><code class="language-python"><span class="c1"># Very short sequences</span>
+<span class="n">max_length</span> <span class="o">=</span> <span class="mi">512</span>
+
+<span class="c1"># Short sequences</span>
+<span class="n">max_length</span> <span class="o">=</span> <span class="mi">1024</span>
+
+<span class="c1"># Long sequences </span>
+<span class="n">max_length</span> <span class="o">=</span> <span class="mi">2048</span>
+
+<span class="c1"># Very long sequences</span>
+<span class="n">max_length</span> <span class="o">=</span> <span class="mi">4096</span>
+</code></pre>
+</blockquote>
+<h3 id="4-monitoring-and-evaluation">4. 监控和 Evaluation</h3>
+<p>有效的监控对 SFT 至关重要。Pre-training 主要关注 loss 是否下降，SFT 还需要同时观察定量指标和实际输出质量。这样才能确认模型学到了目标行为，并及时发现 overfitting 或其他不希望出现的模式。</p>
+<p><strong>需要跟踪的主要指标</strong>：</p>
+<p><strong>Training Loss（训练损失）</strong>：应平稳下降，速度不宜过快</p>
+<ul>
+<li>正常模式：平稳地逐渐下降。</li>
+<li>警示信号：突增、振荡或进入平台期。</li>
+<li>典型范围：从约 2–4 开始，应降至 0.5–1.5。</li>
+</ul>
+<p><strong>Validation Loss</strong>：判断 overfitting 最重要的指标</p>
+<ul>
+<li>应与 training loss 同向变化：差距较小表明泛化能力较好。</li>
+<li>差距扩大：可能出现 overfitting，模型可能正在记忆训练数据。</li>
+<li>可用于 early stopping（提前停止）：当 validation loss 不再改善时停止训练。</li>
+</ul>
+<p><strong>输出样本</strong>：定期检查实际输出的质量</p>
+<ul>
+<li>生成回答：训练期间，用留出的 prompt 测试模型。</li>
+<li>检查格式的一致性：确认模型遵循目标回答模式。</li>
+<li>留意表现退化：检查是否输出重复或无意义的内容。</li>
+</ul>
+<p><strong>资源使用情况</strong>：跟踪 GPU 显存和训练速度</p>
+<ul>
+<li>显存占用突增：可能是 batch size 过大。</li>
+<li>训练慢：可能是数据加载或处理效率较低。</li>
+</ul>
+<h2 id="understanding-loss-patterns-in-sft">理解 SFT 的 Loss 曲线</h2>
+<p>Training loss 通常经历三个阶段，<a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a> 中的图示给出了一个例子：</p>
+<div class="flex justify-center">
+<img src="https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/nlp_course_sft_loss_graphic.png" alt="SFT Training Progress" width="80%"/>
+</div>
+<ol>
+<li><strong>开始时迅速下降</strong>：模型快速适应新的数据分布</li>
+<li><strong>逐步趋于稳定</strong>：随着模型逐渐适应，learning rate 降低</li>
+<li><strong>收敛</strong>：Loss 值趋于稳定，表示训练完成</li>
+</ol>
+<p><strong>正常的训练模式</strong>：训练成功的一个主要指标是 training loss 与 validation loss 相差较小，表明模型很可能学到了可以泛化的模式。</p>
+<h2 id="warning-signs-to-watch-for">值得关注的警示信号</h2>
+<p>有几种 loss 曲线的模式可能提示问题：</p>
+<h3 id="overfitting-pattern">Overfitting（过拟合）</h3>
+<div class="flex justify-center">
+<img src="https://huggingface.co/datasets/smol-course/images/resolve/main/sft_loss_1.png" alt="SFT Overfitting Pattern" width="80%"/>
+</div>
+<p>如果 validation loss 上升而 training loss 持续下降，说明模型出现了 overfitting。可以考虑：</p>
+<ul>
+<li>减少 training steps 或 epoch</li>
+<li>扩大 dataset 或增加数据多样性</li>
+<li>使用 regularization（正则化）技术</li>
+<li>根据 validation loss 使用 early stopping</li>
+</ul>
+<h3 id="underfitting-pattern">Underfitting（欠拟合）</h3>
+<div class="flex justify-center">
+<img src="https://huggingface.co/datasets/huggingface/documentation-images/resolve/main/sft_loss_2.png" alt="SFT Underfitting Pattern" width="80%"/>
+</div>
+<p>如果 loss 没有明显改善，模型可能遇到了以下问题：</p>
+<ul>
+<li>学习速度过慢（尝试提高 learning rate）</li>
+<li>难以应对任务的复杂度（检查数据质量）</li>
+<li>受到模型架构限制（考虑选择不同规模的模型）</li>
+</ul>
+<h3 id="potential-memorization">可能出现 Memorization（记忆训练数据）</h3>
+<div class="flex justify-center">
+<img src="https://huggingface.co/datasets/smol-course/images/resolve/main/sft_loss_3.png" alt="SFT Memorization Pattern" width="80%"/>
+</div>
+<p>极低的 loss 可能意味着模型只记住了训练样本，未学会泛化。留意以下迹象：</p>
+<ul>
+<li>模型在新的相似样本上表现不佳</li>
+<li>输出缺少多样性或创造性</li>
+<li>回答与训练样本过于相似</li>
+</ul>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>关于如何解读 loss，详见 <a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a>。</p>
+</blockquote>
+<p><strong>使用 Trackio 跟踪实验</strong>：
+若需全面跟踪实验，建议使用 <strong><a href="https://huggingface.co/docs/trackio">Trackio</a></strong>。这是建立在 Hugging Face 基础设施上的免费轻量实验跟踪库，提供以下特性：</p>
+<ul>
+<li>可直接替换：兼容 <code>wandb.init</code>、<code>wandb.log</code> 和 <code>wandb.finish</code> 的 API。</li>
+<li>本地优先：Dashboard（监控面板）默认在本地运行，也可以托管在 Hugging Face Spaces。</li>
+<li>免费托管：所有功能均免费，包括 Hugging Face Spaces 托管。</li>
+<li>轻量：Python 代码不到 3,000 行，便于扩展。</li>
+</ul>
+<p>训练时可跟踪任意指标，例如：</p>
+<pre><code class="language-python"><span class="c1"># Simple Trackio integration</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">trackio</span>
+
+<span class="c1"># Initialize tracking</span>
+<span class="n">trackio</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="s2">&quot;smollm3-sft&quot;</span><span class="p">)</span>
+
+<span class="c1"># Log metrics during training</span>
+<span class="n">trackio</span><span class="o">.</span><span class="n">log</span><span class="p">({</span><span class="s2">&quot;train_in_loss&quot;</span><span class="p">:</span> <span class="mf">0.5</span><span class="p">,</span> <span class="s2">&quot;learning_rate&quot;</span><span class="p">:</span> <span class="mf">5e-5</span><span class="p">})</span>
+
+<span class="c1"># Finish tracking</span>
+<span class="n">trackio</span><span class="o">.</span><span class="n">finish</span><span class="p">()</span>
+</code></pre>
+<p>跟踪训练最方便的方式是使用 Trackio 的 <code>transformers</code> 集成。可以用环境变量设置 Trackio 项目名称和 Space ID：</p>
+<pre><code class="language-bash"><span class="nb">export</span><span class="w"> </span><span class="nv">TRACKIO_PROJECT_NAME</span><span class="o">=</span><span class="s2">&quot;my-project&quot;</span>
+<span class="nb">export</span><span class="w"> </span><span class="nv">TRACKIO_SPACE_ID</span><span class="o">=</span><span class="s2">&quot;username/space_id&quot;</span>
+</code></pre>
+<p>也可以在代码中设置：</p>
+<pre><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
+
+<span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">&quot;TRACKIO_PROJECT_NAME&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;my-project&quot;</span>
+<span class="n">os</span><span class="o">.</span><span class="n">environ</span><span class="p">[</span><span class="s2">&quot;TRACKIO_SPACE_ID&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="s2">&quot;username/space_id&quot;</span>
+</code></pre>
+<p>然后用 TRL 的 <code>SFTTrainer</code> 类来训练，由它记录指标。</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;train&quot;</span><span class="p">],</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre>
+<p>Trackio 会提供一个展示训练指标的应用，效果如下：</p>
+<iframe src="https://trl-lib-trackio.hf.space/?project=trl-documentation&metrics=train/loss,train/mean_token_accuracy,train/num_tokens&sidebar=hidden" style="width: 100%; min-width: 300px; max-width: 800px;" height="830" frameBorder="0"></iframe>
+<h2 id="logged-metrics">记录的指标</h2>
+<p>训练和 evaluation 期间，会记录以下指标：</p>
+<ul>
+<li><code>global_step</code>：截至目前执行的 optimizer（优化器）步数。</li>
+<li><code>epoch</code>：按 dataset 迭代进度计算的当前 epoch 编号。</li>
+<li><code>num_tokens</code>：截至目前处理的 token 总数。</li>
+<li><code>loss</code>：当前日志记录区间内，对未被 mask（掩蔽）的 token 计算的平均 cross-entropy loss。</li>
+<li><code>entropy</code>：对未被 mask 的 token，模型预测的 token 分布的平均 entropy（熵）。</li>
+<li><code>mean_token_accuracy</code>：在未被 mask 的 token 中，模型第一候选预测与实际 token 相同的比例。</li>
+<li><code>learning_rate</code>：当前的 learning rate。使用 scheduler（调度器）时，该值可能动态变化。</li>
+<li><code>grad_norm</code>：gradient clipping（梯度裁剪）前计算的 gradient L2 norm（L2 范数）。</li>
+</ul>
+<h2 id="expected-dataset-type-and-format">支持的 Dataset 类型和格式</h2>
+<p>SFT 支持 <a href="https://huggingface.co/docs/trl/dataset_formats#language-modeling">language modeling（语言建模）</a> 和 <a href="https://huggingface.co/docs/trl/dataset_formats#prompt-completion">prompt-completion（提示与补全）</a> 两种 dataset。[<code>SFTTrainer</code>] 兼容 <a href="https://huggingface.co/docs/trl/dataset_formats#standard">standard（标准）</a> 和 <a href="https://huggingface.co/docs/trl/dataset_formats#conversational">conversational（对话）</a> 格式。传入 conversational dataset 时，trainer 会自动应用 Chat Template。</p>
+<pre><code class="language-python"><span class="c1"># Standard language modeling</span>
+<span class="p">{</span><span class="s2">&quot;text&quot;</span><span class="p">:</span> <span class="s2">&quot;The sky is blue.&quot;</span><span class="p">}</span>
+
+<span class="c1"># Conversational language modeling</span>
+<span class="p">{</span><span class="s2">&quot;messages&quot;</span><span class="p">:</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What color is the sky?&quot;</span><span class="p">},</span>
+              <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;It is blue.&quot;</span><span class="p">}]}</span>
+
+<span class="c1"># Standard prompt-completion</span>
+<span class="p">{</span><span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="s2">&quot;The sky is&quot;</span><span class="p">,</span>
+ <span class="s2">&quot;completion&quot;</span><span class="p">:</span> <span class="s2">&quot; blue.&quot;</span><span class="p">}</span>
+
+<span class="c1"># Conversational prompt-completion</span>
+<span class="p">{</span><span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;What color is the sky?&quot;</span><span class="p">}],</span>
+ <span class="s2">&quot;completion&quot;</span><span class="p">:</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;It is blue.&quot;</span><span class="p">}]}</span>
+</code></pre>
+<p>如果 dataset 不符合上述任何一种格式，可以先做 preprocessing（预处理），转换成所需的格式。以下以 <a href="https://huggingface.co/datasets/FreedomIntelligence/medical-o1-reasoning-SFT">FreedomIntelligence/medical-o1-reasoning-SFT</a> dataset 为例：</p>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;FreedomIntelligence/medical-o1-reasoning-SFT&quot;</span><span class="p">,</span> <span class="s2">&quot;en&quot;</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">preprocess_function</span><span class="p">(</span><span class="n">example</span><span class="p">):</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="n">example</span><span class="p">[</span><span class="s2">&quot;Question&quot;</span><span class="p">]}],</span>
+        <span class="s2">&quot;completion&quot;</span><span class="p">:</span> <span class="p">[</span>
+            <span class="p">{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;assistant&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="sa">f</span><span class="s2">&quot;&lt;think&gt;</span><span class="si">{</span><span class="n">example</span><span class="p">[</span><span class="s1">&#39;Complex_CoT&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&lt;/think&gt;</span><span class="si">{</span><span class="n">example</span><span class="p">[</span><span class="s1">&#39;Response&#39;</span><span class="p">]</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">}</span>
+        <span class="p">],</span>
+    <span class="p">}</span>
+
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">dataset</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="n">preprocess_function</span><span class="p">,</span> <span class="n">remove_columns</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;Question&quot;</span><span class="p">,</span> <span class="s2">&quot;Response&quot;</span><span class="p">,</span> <span class="s2">&quot;Complex_CoT&quot;</span><span class="p">])</span>
+<span class="nb">print</span><span class="p">(</span><span class="nb">next</span><span class="p">(</span><span class="nb">iter</span><span class="p">(</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;train&quot;</span><span class="p">])))</span>
+</code></pre>
+<pre><code class="language-json"><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;prompt&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">            </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Given the symptoms of sudden weakness in the left arm and leg, recent long-distance travel, and the presence of swollen and tender right lower leg, what specific cardiac abnormality is most likely to be found upon further evaluation that could explain these findings?&quot;</span><span class="p">,</span>
+<span class="w">            </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="w">    </span><span class="nt">&quot;completion&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">            </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;&lt;think&gt;Okay, let&#39;s see what&#39;s going on here. We&#39;ve got sudden weakness [...] clicks into place!&lt;/think&gt;The specific cardiac abnormality most likely to be found in [...] the presence of a PFO facilitating a paradoxical embolism.&quot;</span><span class="p">,</span>
+<span class="w">            </span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">    </span><span class="p">],</span>
+<span class="p">}</span>
+</code></pre>
+<h2 id="chat-templates-in-training">训练中的 Chat Templates</h2>
+<p>接下来回顾一下 Chat Templates 在训练中的用途。正确应用 Chat Templates 对模型性能至关重要。以下是主要注意事项和实践方法：</p>
+<h3 id="preprocessing-and-tokenization">Preprocessing 和 Tokenization</h3>
+<p>训练时，每个样本应包含一个 <strong>text 字段</strong>或一对 <strong>(prompt, completion)</strong>，具体取决于 dataset 的格式。格式详见 <a href="https://huggingface.co/docs/trl/dataset_formats">Dataset formats</a>。
+<a href="https://huggingface.co/docs/trl/sft_trainer"><code>SFTTrainer</code></a> 使用模型的 tokenizer（分词器）对输入进行 tokenization（分词）。如果分别提供 prompt 和 completion，trainer 会先将两者拼接再进行 tokenization。</p>
+<h3 id="computing-the-loss">计算 Loss</h3>
+<p><img src="https://huggingface.co/datasets/trl-lib/documentation-images/resolve/main/sft_figure.png" alt="SFT 示意图" /></p>
+<p>SFT 使用 <strong>token-level cross-entropy loss（token 级交叉熵损失）</strong>，定义如下：</p>
+<div class="formula">
+<math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><msub><mi>&#x02112;</mi><mrow><mtext>SFT</mtext></mrow></msub><mo stretchy="false">&#x00028;</mo><mi>&#x003B8;</mi><mo stretchy="false">&#x00029;</mo><mo>&#x0003D;</mo><mo>&#x02212;</mo><munderover><mo>&#x02211;</mo><mrow><mi>t</mi><mo>&#x0003D;</mo><mn>1</mn></mrow><mrow><mi>T</mi></mrow></munderover><mi>log</mi><msub><mi>p</mi><mi>&#x003B8;</mi></msub><mo stretchy="false">&#x00028;</mo><msub><mi>y</mi><mi>t</mi></msub><mo>&#x02223;</mo><msub><mi>y</mi><mrow><mo>&#x0003C;</mo><mi>t</mi></mrow></msub><mo stretchy="false">&#x00029;</mo><mo>&#x0002C;</mo></mrow></math>
+</div>
+<p>其中，<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><msub><mi>y</mi><mi>t</mi></msub></mrow></math> 是 timestep（时间步）<math xmlns="http://www.w3.org/1998/Math/MathML" display="inline"><mrow><mi>t</mi></mrow></math> 对应的目标 token。模型通过训练，学习根据之前的 token 预测下一个 token。实际计算 loss 时，padding token（填充 token）会被 mask。</p>
+<h2 id="supervised-fine-tuning-with-trl-transformer-reinforcement-learning">使用 TRL（Transformer Reinforcement Learning）进行 Supervised Fine-Tuning</h2>
+<p><strong>TRL</strong> 是为语言模型进行 Instruction Tuning 和 alignment（对齐）设计的常用训练工具包。本课程会一直使用它。</p>
+<h3 id="why-trl">为什么使用 TRL？</h3>
+<ul>
+<li>可用于生产：已被大型组织和研究实验室采用。</li>
+<li>功能全面：支持 SFT、DPO、ORPO、PPO 以及更多进阶技术。</li>
+<li>高效：针对显存用量和训练速度做了优化。</li>
+<li>灵活：可以用于任意 Hugging Face 模型。</li>
+<li>支持 CLI（命令行界面）：提供可扩展训练流程所需的命令行工具。</li>
+</ul>
+<h3 id="key-components">主要组件</h3>
+<ul>
+<li><strong>SFTTrainer</strong>：用于 Supervised Fine-Tuning 的核心类</li>
+<li><strong>SFTConfig</strong>：管理训练参数的配置</li>
+<li><strong>CLI 工具</strong>：为生产工作流程提供命令行接口</li>
+<li><strong>集成</strong>：直接与 Hugging Face Hub、Trackio、Weights &amp; Biases 等工具配合使用</li>
+</ul>
+<h3 id="trl-s-architecture">TRL 的架构</h3>
+<p>TRL 建立在 Hugging Face 生态之上：</p>
+<ul>
+<li>Transformers：加载模型和执行 inference（推理）。</li>
+<li>Datasets：处理与管理数据。</li>
+<li>Accelerate：distributed training（分布式训练）和优化。</li>
+<li>PEFT：Parameter-Efficient Fine-Tuning（参数高效微调，包括 LoRA、QLoRA）。</li>
+</ul>
+<p>这样的集成让你可以使用先进的训练技术，同时利用 Hugging Face 生态中的工具。</p>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>TRL 与其他训练库的比较：</p>
+<ul>
+<li>TRL：专用于 LLM 训练，面向 Instruction Tuning。</li>
+<li>Transformers Trainer：通用 trainer，适合基本的 fine-tuning。</li>
+<li>DeepSpeed：专注于大规模 distributed training。</li>
+<li>Accelerate：提供底层 distributed training 原语。</li>
+</ul>
+<p>对 SFT 来说，TRL 兼顾易用性和进阶功能。有关更多训练方法，详见 <a href="https://huggingface.co/learn/llm-course/en/chapter11/3">Hugging Face LLM Course</a>。</p>
+</blockquote>
+<h2 id="hands-on-your-first-smollm3-fine-tune">动手练习：首次对 SmolLM3 进行 Fine-Tuning</h2>
+<p>接下来预览你会在练习中完成的任务。可以使用 Python 或 CLI：</p>
+<section class="examples">
+<div class="option"><strong>Python</strong></div>
+<pre><code class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span><span class="p">,</span> <span class="n">SFTConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">trackio</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">wandb</span>
+
+<span class="c1"># Initialize experiment tracking</span>
+<span class="n">wandb</span><span class="o">.</span><span class="n">init</span><span class="p">(</span><span class="n">project</span><span class="o">=</span><span class="s2">&quot;smollm3-sft&quot;</span><span class="p">,</span> <span class="n">name</span><span class="o">=</span><span class="s2">&quot;my-first-sft-run&quot;</span><span class="p">)</span>
+
+<span class="c1"># Load SmolLM3 base model</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span><span class="p">)</span>
+<span class="n">tokenizer</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/SmolLM3-3B-Base&quot;</span><span class="p">)</span>
+
+<span class="c1"># Load SmolTalk2 dataset</span>
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceTB/smoltalk2_everyday_convs_think&quot;</span><span class="p">)</span>
+
+<span class="c1"># Configure training with Trackio integration</span>
+<span class="n">config</span> <span class="o">=</span> <span class="n">SFTConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./smollm3-finetuned&quot;</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-5</span><span class="p">,</span>
+    <span class="n">max_steps</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span>
+    <span class="n">report_to</span><span class="o">=</span><span class="s2">&quot;trackio&quot;</span><span class="p">,</span>  <span class="c1"># Enable Trackio logging</span>
+<span class="p">)</span>
+
+<span class="c1"># Train!</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">dataset</span><span class="p">[</span><span class="s2">&quot;train&quot;</span><span class="p">],</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre>
+<div class="option"><strong>CLI</strong></div>
+<pre><code class="language-bash"><span class="c1"># Fine-tune SmolLM3 using TRL CLI with Trackio tracking</span>
+trl<span class="w"> </span>sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--model_name_or_path<span class="w"> </span>HuggingFaceTB/SmolLM3-3B-Base<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--dataset_name<span class="w"> </span>HuggingFaceTB/smoltalk2_everyday_convs_think<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output_dir<span class="w"> </span>./smollm3-sft-model<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--per_device_train_batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--learning_rate<span class="w"> </span>5e-5<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_steps<span class="w"> </span><span class="m">1000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--logging_steps<span class="w"> </span><span class="m">50</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--save_steps<span class="w"> </span><span class="m">200</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--report_to<span class="w"> </span>trackio<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--push_to_hub<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--hub_model_id<span class="w"> </span>your-username/smollm3-custom
+</code></pre>
+</section>
+<h2 id="severless-training-options">Serverless Training（无服务器训练）选项</h2>
+<p>除了在本地训练模型，也可以使用云端基础设施开展 SFT。<strong>Hugging Face Jobs</strong> 适合希望省去 GPU 配置和环境管理的用户。</p>
+<p><a href="../../unit1/5/">使用 Hugging Face Jobs 训练</a>介绍了如何使用全托管的云端训练设施，包括高端 GPU、自动扩缩容和集成监控。</p>
+<h2 id="key-takeaways">要点回顾</h2>
+<ol>
+<li><strong>SFT 的用途</strong>：将 base model 调整为遵循指令的助手</li>
+<li><strong>数据质量</strong>：高质量的 dataset 能改善模型 fine-tuning 的效果，值得花时间筛选和整理</li>
+<li><strong>监控</strong>：观察 loss 曲线和实际输出，尽早发现问题</li>
+<li><strong>TRL 工具</strong>：覆盖从研究到生产的语言模型训练流程</li>
+<li><strong>SmolLM3</strong>：在可用于实际任务的同时，规模也适合用于学习</li>
+<li><strong>训练方式</strong>：可按场景选择通过代码或 CLI 训练</li>
+</ol>
+<blockquote>
+<p><strong>提示</strong></p>
+<p>🎓 <strong>继续学习</strong>：本节介绍了 SFT 的基础知识。进阶技术、评估方法和故障排查见 <a href="https://huggingface.co/learn/llm-course/en/chapter11/3?fw=pt">Hugging Face LLM Course</a>，其中详细介绍了当前的 LLM 训练技术。</p>
+</blockquote>
+<h2 id="next-steps">下一步</h2>
+<p>了解原理后，可以选择适合自己的训练方式：</p>
+<p><a href="../../unit1/5/">使用 Hugging Face Jobs 训练</a>：借助云端基础设施进行训练
+<a href="../../unit1/4/">实践练习</a>：在本地或云端对自己的 SmolLM3 模型进行 fine-tuning</p>
+<h2 id="resources-and-further-reading">参考资料与延伸阅读</h2>
+<ul>
+<li><a href="../../unit1/5/">使用 Hugging Face Jobs 训练</a>：用全托管基础设施在云端训练</li>
+<li><a href="https://huggingface.co/docs/trackio">Trackio 文档</a>：免费轻量的实验跟踪工具</li>
+<li><a href="https://huggingface.co/docs/trl">TRL 文档</a>：TRL 全部功能的完整指南</li>
+<li><a href="https://huggingface.co/docs/trl/sft_trainer">SFTTrainer API 参考</a>：详细的参数文档</li>
+<li><a href="https://huggingface.co/datasets/HuggingFaceTB/smoltalk2">SmolTalk2 Dataset</a>：用于训练 SmolLM3 的 dataset</li>
+<li><a href="https://huggingface.co/HuggingFaceTB/SmolLM3-3B">SmolLM3 Model Card</a>：官方模型文档</li>
+<li><a href="https://huggingface.co/docs/trl/clis">TRL CLI 文档</a>：命令行界面指南</li>
+</ul>
+</article><div class="source"><a href="https://github.com/xingshuozhu1998/smol-course_zh/blob/main/units/zh/unit1/3.md">查看本页译文源码</a></div><nav class="neighbors" aria-label="翻页"><a href="../../unit1/2/"><small>上一节</small>Chat Templates</a><a href="../../unit1/3a/"><small>下一节</small>LoRA 与 PEFT</a></nav></main>
+<aside class="outline" aria-label="本页目录"><div class="nav-head">本页目录</div><a class="h2" href="#what-is-supervised-fine-tuning">什么是 Supervised Fine-Tuning？</a><a class="h3" href="#the-smollm3-sft-journey">SmolLM3 的 SFT 流程</a><a class="h2" href="#why-sft-works-the-science-behind-it">SFT 为什么有效</a><a class="h2" href="#when-to-use-supervised-fine-tuning">何时使用 Supervised Fine-Tuning</a><a class="h2" href="#the-sft-process">SFT 流程</a><a class="h3" href="#1-dataset-preparation-and-selection">1. 准备和选择 Dataset</a><a class="h3" href="#2-environment-setup-and-configuration">2. 设置和配置环境</a><a class="h3" href="#3-training-configuration">3. 训练配置</a><a class="h3" href="#4-monitoring-and-evaluation">4. 监控和 Evaluation</a><a class="h2" href="#understanding-loss-patterns-in-sft">理解 SFT 的 Loss 曲线</a><a class="h2" href="#warning-signs-to-watch-for">值得关注的警示信号</a><a class="h3" href="#overfitting-pattern">Overfitting（过拟合）</a><a class="h3" href="#underfitting-pattern">Underfitting（欠拟合）</a><a class="h3" href="#potential-memorization">可能出现 Memorization（记忆训练数据）</a><a class="h2" href="#logged-metrics">记录的指标</a><a class="h2" href="#expected-dataset-type-and-format">支持的 Dataset 类型和格式</a><a class="h2" href="#chat-templates-in-training">训练中的 Chat Templates</a><a class="h3" href="#preprocessing-and-tokenization">Preprocessing 和 Tokenization</a><a class="h3" href="#computing-the-loss">计算 Loss</a><a class="h2" href="#supervised-fine-tuning-with-trl-transformer-reinforcement-learning">使用 TRL（Transformer Reinforcement Learning）进行 Supervised Fine-Tuning</a><a class="h3" href="#why-trl">为什么使用 TRL？</a><a class="h3" href="#key-components">主要组件</a><a class="h3" href="#trl-s-architecture">TRL 的架构</a><a class="h2" href="#hands-on-your-first-smollm3-fine-tune">动手练习：首次对 SmolLM3 进行 Fine-Tuning</a><a class="h2" href="#severless-training-options">Serverless Training（无服务器训练）选项</a><a class="h2" href="#key-takeaways">要点回顾</a><a class="h2" href="#next-steps">下一步</a><a class="h2" href="#resources-and-further-reading">参考资料与延伸阅读</a></aside></div>
+</body></html>
